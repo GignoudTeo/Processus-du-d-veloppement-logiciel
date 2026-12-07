@@ -113,11 +113,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $profile) {
 $subscription  = null;
 $subscriptions = [];
 $stopRequest   = null;
+$remaining     = null;
 if ($adherentId !== null) {
     try {
         $subscription  = getMemberSubscription($db, $adherentId);
         $subscriptions = getSubscriptions($db);
         $stopRequest   = getLatestStopRequest($db, $adherentId);
+        $remaining     = getRemainingCoachSessions($db, $adherentId, $now);
     } catch (PDOException $e) {
         error_log('Mon compte (abonnement) : ' . $e->getMessage());
     }
@@ -161,6 +163,12 @@ require __DIR__ . '/includes/header.php';
                         <dl class="subscription-perks">
                             <dt>Séances avec coach</dt>
                             <dd><?= formatCoachSessions($subscription) ?></dd>
+                            <?php if ($remaining): ?>
+                                <dt>Restantes en <?= $remaining['mois'] ?></dt>
+                                <dd class="<?= $remaining['restantes'] === 0 ? 'is-empty' : '' ?>">
+                                    <?= formatRemainingCoachSessions($remaining) ?>
+                                </dd>
+                            <?php endif; ?>
                             <dt>Accès à la salle</dt>
                             <dd><?= formatAccessHours($subscription) ?></dd>
                             <dt>Liste d'attente</dt>
@@ -168,7 +176,7 @@ require __DIR__ . '/includes/header.php';
                         </dl>
                     <?php else: ?>
                         <p class="muted-text">
-                            Tu n'as plus d'abonnement : tu ne peux plus réserver de séance avec coach ni entrer dans la salle.
+                            Tu n'as plus d'abonnement : il te reste 0 séance avec coach, tu ne peux plus en réserver ni entrer dans la salle.
                             Choisis un abonnement pour en profiter à nouveau.
                         </p>
                     <?php endif; ?>

@@ -202,6 +202,77 @@ class SubscriptionTest extends TestCase
         $this->assertSame('requested', $this->register($adherentId, 4)); // 19 h : dans la plage Plus 6 h – 22 h
     }
 
+    // ---------- US33 : séances avec coach restantes sur le profil ----------
+
+    public function testSeancesRestantesDuMoisEnCours(): void
+    {
+        $adherentId = $this->member('basic');
+
+        $remaining = getRemainingCoachSessions($this->db, $adherentId, $this->now);
+        $this->assertSame(['mois' => 'novembre', 'limite' => 2, 'prises' => 0, 'restantes' => 2], $remaining);
+        $this->assertSame('2 sur 2', formatRemainingCoachSessions($remaining));
+
+        $this->register($adherentId, 1);
+        $this->register($adherentId, 5); // décembre : compté sur le mois suivant
+
+        $remaining = getRemainingCoachSessions($this->db, $adherentId, $this->now);
+        $this->assertSame(1, $remaining['restantes']);
+        $this->assertSame('1 sur 2', formatRemainingCoachSessions($remaining));
+    }
+
+    public function testUnRefusRendLaSeance(): void
+    {
+        $adherentId = $this->member('basic');
+        $this->register($adherentId, 1);
+        $this->register($adherentId, 2);
+        $this->assertSame(0, getRemainingCoachSessions($this->db, $adherentId, $this->now)['restantes']);
+
+        $reservationId = (int) $this->db->query("SELECT id_reservation FROM reservations WHERE id_adherent = $adherentId AND id_cours = 1")->fetchColumn();
+        refuseBooking($this->db, $reservationId, 1, 'Séance complète');
+
+        $this->assertSame(1, getRemainingCoachSessions($this->db, $adherentId, $this->now)['restantes']);
+        $this->assertSame('requested', $this->register($adherentId, 3));
+    }
+
+    public function testLesSeancesRestantesSuiventLAbonnement(): void
+    {
+        $adherentId = $this->member('basic');
+        $this->register($adherentId, 1);
+
+        changeSubscription($this->db, $adherentId, $this->subscriptionId('plus'), $this->now);
+        $this->assertSame(['mois' => 'novembre', 'limite' => 6, 'prises' => 1, 'restantes' => 5],
+            getRemainingCoachSessions($this->db, $adherentId, $this->now));
+
+        changeSubscription($this->db, $adherentId, $this->subscriptionId('premium'), $this->now);
+        $remaining = getRemainingCoachSessions($this->db, $adherentId, $this->now);
+        $this->assertNull($remaining['restantes']);
+        $this->assertSame('Illimitées', formatRemainingCoachSessions($remaining));
+    }
+
+    public function testSansAbonnementIlNeResteAucuneSeance(): void
+    {
+        $adherentId = $this->member();
+        $this->db->exec("UPDATE adherents SET id_abonnement = NULL WHERE id_adherent = $adherentId");
+
+        $remaining = getRemainingCoachSessions($this->db, $adherentId, $this->now);
+        $this->assertSame(0, $remaining['limite']);
+        $this->assertSame(0, $remaining['restantes']);
+        $this->assertSame('no_subscription', $this->register($adherentId, 1));
+    }
+
+    public function testUnPassageAUnAbonnementPlusPetitNeDonnePasDeSoldeNegatif(): void
+    {
+        $adherentId = $this->member('plus');
+        $this->register($adherentId, 1);
+        $this->register($adherentId, 2);
+        $this->register($adherentId, 3);
+
+        changeSubscription($this->db, $adherentId, $this->subscriptionId('basic'), $this->now);
+
+        $this->assertSame(0, getRemainingCoachSessions($this->db, $adherentId, $this->now)['restantes']);
+        $this->assertSame('quota_reached', $this->register($adherentId, 6));
+    }
+
     public function testPremiumSansLimite(): void
     {
         $adherentId = $this->member('premium');

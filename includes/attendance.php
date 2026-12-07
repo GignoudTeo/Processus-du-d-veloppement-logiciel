@@ -113,3 +113,48 @@ function recordQrScan(PDO $db, string $token, ?DateTimeImmutable $now = null): s
         throw $e;
     }
 }
+
+// Présences ouvertes dans la salle de sport et capacité cumulée de ses salles.
+// Les passages oubliés depuis au moins 24 h sont clôturés à +1 h avant le comptage.
+function getGymOccupancy(PDO $db, ?DateTimeImmutable $now = null): array
+{
+    $now = ($now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))
+        ->setTimezone(new DateTimeZone('UTC'));
+    $cutoff = $now->modify('-' . PASSAGE_AUTO_CLOSE_AFTER_HOURS . ' hours');
+    $lock   = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? ' FOR UPDATE' : '';
+
+    $db->beginTransaction();
+
+    try {
+        $statement = $db->prepare(
+            'SELECT id_passage, entree FROM passages
+             WHERE sortie IS NULL AND entree <= :cutoff' . $lock
+        );
+        $statement->execute(['cutoff' => toUtcString($cutoff)]);
+        $expiredPassages = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $update = $db->prepare(
+            'UPDATE passages SET sortie = :sortie, sortie_badgee = FALSE
+             WHERE id_passage = :passage_id AND sortie IS NULL'
+        );
+
+        foreach ($expiredPassages as $passage) {
+            $entry = new DateTimeImmutable($passage['entree'], new DateTimeZone('UTC'));
+            $update->execute([
+                'sortie'     => toUtcString($entry->modify('+' . PASSAGE_AUTO_CLOSE_DURATION_MINUTES . ' minutes')),
+                'passage_id' => $passage['id_passage'],
+            ]);
+        }
+
+        $present = (int) $db->query('SELECT COUNT(*) FROM passages WHERE sortie IS NULL')->fetchColumn();
+        $capacity = (int) $db->query('SELECT COALESCE(SUM(capacite), 0) FROM salles')->fetchColumn();
+        $db->commit();
+
+        return ['present' => $present, 'capacity' => $capacity];
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+
+        throw $e;
+    }
+}

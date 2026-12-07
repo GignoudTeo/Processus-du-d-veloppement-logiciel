@@ -2,6 +2,7 @@
 // Page d'accueil
 $pageTitle  = 'Accueil';
 $activePage = 'accueil';
+$extraScripts = ['assets/js/occupancy.js?v=' . filemtime(__DIR__ . '/assets/js/occupancy.js')];
 
 require __DIR__ . '/includes/header.php';
 ?>
@@ -40,5 +41,25 @@ require __DIR__ . '/includes/header.php';
         </div>
     </div>
 </section>
+
+<?php if ($user && $user['role'] === 'adherent'): ?>
+    <section class="occupancy-section">
+        <div class="container">
+            <div class="occupancy-card" id="gym-occupancy" data-endpoint="api/occupancy.php">
+                <div class="occupancy-copy">
+                    <p class="tag">En ce moment</p>
+                    <h2>La salle de sport</h2>
+                    <p class="occupancy-count" id="occupancy-count" role="status" aria-live="polite">
+                        Chargement de l’occupation…
+                    </p>
+                </div>
+                <div class="occupancy-meter">
+                    <progress id="occupancy-meter" max="100" value="0" aria-label="Occupation de la salle"></progress>
+                    <p id="occupancy-capacity" class="muted-text">Capacité indisponible</p>
+                </div>
+            </div>
+        </div>
+    </section>
+<?php endif; ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

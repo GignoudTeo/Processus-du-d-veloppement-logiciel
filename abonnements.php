@@ -65,7 +65,7 @@ require __DIR__ . '/includes/header.php';
                     </dl>
 
                     <?php if (!$user): ?>
-                        <a href="inscription.php" class="btn btn-block">S'inscrire</a>
+                        <a href="inscription.php?abonnement=<?= urlencode($plan['code']) ?>" class="btn btn-block">Choisir <?= htmlspecialchars($plan['nom']) ?></a>
                     <?php elseif ($isAdherent && !$isCurrent): ?>
                         <a href="compte.php#abonnement" class="btn btn-outline btn-block">Choisir depuis mon profil</a>
                     <?php endif; ?>
@@ -74,7 +74,7 @@ require __DIR__ . '/includes/header.php';
         </div>
 
         <?php if (!$user): ?>
-            <p class="muted-text subscription-note">Chaque nouveau compte commence avec l'abonnement Basic : tu pourras en changer depuis ton profil.</p>
+            <p class="muted-text subscription-note">Tu choisis ton abonnement en créant ton compte, et tu pourras en changer à tout moment depuis ton profil.</p>
         <?php endif; ?>
     </div>
 </section>

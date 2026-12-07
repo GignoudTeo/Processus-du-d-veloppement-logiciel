@@ -1,5 +1,7 @@
 <?php
-// Inscription d'un adhérent : le compte est créé inactif, puis activé par le lien du mail de confirmation
+// Inscription d'un adhérent, avec le choix de son abonnement (Basic, Plus ou Premium, sans paiement) :
+// le compte est créé inactif, puis activé par le lien du mail de confirmation.
+// ?abonnement=code (bouton « S'inscrire » de abonnements.php) présélectionne un abonnement
 require_once __DIR__ . '/includes/accounts.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/form.php';
@@ -15,14 +17,34 @@ if (currentUser()) {
 $pageTitle  = 'Inscription';
 $activePage = 'inscription';
 
-$data   = [];
-$errors = [];
+$data          = [];
+$errors        = [];
+$subscriptions = [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+try {
+    $subscriptions = getSubscriptions(getDatabaseConnection());
+} catch (PDOException $e) {
+    error_log('Inscription (abonnements) : ' . $e->getMessage());
+    $errors['global'] = 'Impossible de créer le compte pour le moment, réessaie plus tard.';
+}
+
+// Abonnement coché : celui envoyé, sinon celui du lien de la page abonnements
+$selectedSubscription = $_POST['abonnement'] ?? null;
+foreach ($subscriptions as $plan) {
+    if ($selectedSubscription === null && $plan['code'] === ($_GET['abonnement'] ?? '')) {
+        $selectedSubscription = $plan['id_abonnement'];
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $subscriptions !== []) {
     if (!isValidCsrf($_POST['csrf_token'] ?? null)) {
         $errors['global'] = 'La session a expiré, recharge la page et réessaie.';
     } else {
         [$data, $errors] = validateRegistration($_POST);
+        [$data['id_abonnement'], $subscriptionError] = validateSubscriptionChoice($_POST, $subscriptions);
+        if ($subscriptionError !== null) {
+            $errors['abonnement'] = $subscriptionError;
+        }
     }
 
     if ($errors === []) {
@@ -138,6 +160,26 @@ require __DIR__ . '/includes/header.php';
                         <?= fieldError($errors, 'confirmation') ?>
                     </div>
                 </div>
+
+                <fieldset class="field-group signup-plans">
+                    <legend>Mon abonnement <span class="optional">(sans paiement, modifiable ensuite depuis ton profil)</span></legend>
+                    <div class="signup-plan-list">
+                        <?php foreach ($subscriptions as $plan): ?>
+                            <label class="signup-plan">
+                                <input type="radio" name="abonnement" value="<?= (int) $plan['id_abonnement'] ?>" required
+                                       <?= (string) $selectedSubscription === (string) $plan['id_abonnement'] ? 'checked' : '' ?>>
+                                <span class="signup-plan-body">
+                                    <strong><?= htmlspecialchars($plan['nom']) ?></strong>
+                                    <span>Coach : <?= formatCoachSessions($plan) ?></span>
+                                    <span>Accès : <?= formatAccessHours($plan) ?></span>
+                                    <span>Liste d'attente : <?= mb_strtolower(formatWaitingListPriority($plan)) ?></span>
+                                </span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <p class="signup-plan-link"><a href="abonnements.php">Comparer les abonnements</a></p>
+                    <?= fieldError($errors, 'abonnement') ?>
+                </fieldset>
 
                 <button type="submit" class="btn btn-lg btn-block">Créer mon compte</button>
 

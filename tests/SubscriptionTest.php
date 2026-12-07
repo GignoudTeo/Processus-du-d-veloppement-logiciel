@@ -95,7 +95,30 @@ class SubscriptionTest extends TestCase
         $this->assertStringStartsWith('Maximale', formatWaitingListPriority($premium));
     }
 
-    public function testUnNouvelAdherentCommenceAvecBasic(): void
+    public function testChoixDeLAbonnementALInscription(): void
+    {
+        $subscriptions = getSubscriptions($this->db);
+
+        $this->assertSame([$this->subscriptionId('plus'), null], validateSubscriptionChoice(['abonnement' => (string) $this->subscriptionId('plus')], $subscriptions));
+        $this->assertSame('Choisis ton abonnement.', validateSubscriptionChoice([], $subscriptions)[1]);
+        $this->assertSame('Choisis ton abonnement.', validateSubscriptionChoice(['abonnement' => '999'], $subscriptions)[1]);
+        $this->assertSame('Choisis ton abonnement.', validateSubscriptionChoice(['abonnement' => 'premium'], $subscriptions)[1]);
+    }
+
+    public function testLeCompteEstCreeAvecLAbonnementChoisi(): void
+    {
+        [$data] = validateRegistration(validRegistrationInput(['email' => 'choix@example.com']));
+        $data['id_abonnement'] = $this->subscriptionId('premium');
+
+        $adherentId = getAdherentIdByAccount($this->db, createAdherentAccount($this->db, $data, generateConfirmationToken()));
+
+        $this->assertSame('premium', getMemberSubscription($this->db, $adherentId)['code']);
+        $this->assertSame($this->subscriptionId('premium'), (int) $this->db->query(
+            "SELECT nouvel_abonnement FROM changements_abonnement WHERE id_adherent = $adherentId AND type = 'souscription'"
+        )->fetchColumn());
+    }
+
+    public function testUnNouvelAdherentSansChoixCommenceAvecBasic(): void
     {
         $adherentId = $this->member(null);
 

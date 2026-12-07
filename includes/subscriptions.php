@@ -8,7 +8,7 @@
 require_once __DIR__ . '/planning.php';
 require_once __DIR__ . '/reservations.php';
 
-// Abonnement donné à chaque nouvel adhérent
+// Abonnement donné à un nouvel adhérent qui n'en a pas choisi (comptes créés hors du formulaire d'inscription)
 const DEFAULT_SUBSCRIPTION_CODE = 'basic';
 const SUBSCRIPTION_TEXT_MAX     = 1000;
 const STOP_REQUEST_STATUSES     = ['en_attente', 'acceptee', 'refusee'];
@@ -184,14 +184,29 @@ function logSubscriptionChange(PDO $db, int $adherentId, ?int $oldId, ?int $newI
     ]);
 }
 
-// Donne l'abonnement par défaut (Basic) à un nouvel adhérent. À appeler dans la transaction de création du compte
-function assignDefaultSubscription(PDO $db, int $adherentId, DateTimeImmutable $now): void
+// Choix de l'abonnement dans le formulaire d'inscription (champ 'abonnement' = id_abonnement), obligatoire.
+// $subscriptions : getSubscriptions(). Renvoie [id_abonnement ou null, message d'erreur ou null]
+function validateSubscriptionChoice(array $input, array $subscriptions): array
 {
-    $statement = $db->prepare('SELECT id_abonnement FROM abonnements WHERE code = :code');
-    $statement->execute(['code' => DEFAULT_SUBSCRIPTION_CODE]);
-    $subscriptionId = $statement->fetchColumn();
-    if ($subscriptionId === false) {
-        return;
+    $choice = filter_var($input['abonnement'] ?? null, FILTER_VALIDATE_INT);
+    if ($choice === false || !in_array($choice, array_map('intval', array_column($subscriptions, 'id_abonnement')), true)) {
+        return [null, 'Choisis ton abonnement.'];
+    }
+
+    return [$choice, null];
+}
+
+// Donne au nouvel adhérent l'abonnement choisi à l'inscription, ou Basic s'il n'en a pas choisi.
+// À appeler dans la transaction de création du compte
+function assignInitialSubscription(PDO $db, int $adherentId, ?int $subscriptionId, DateTimeImmutable $now): void
+{
+    if ($subscriptionId === null) {
+        $statement = $db->prepare('SELECT id_abonnement FROM abonnements WHERE code = :code');
+        $statement->execute(['code' => DEFAULT_SUBSCRIPTION_CODE]);
+        $subscriptionId = $statement->fetchColumn();
+        if ($subscriptionId === false) {
+            return;
+        }
     }
 
     $db->prepare('UPDATE adherents SET id_abonnement = :abonnement, date_debut_abonnement = :date WHERE id_adherent = :id')

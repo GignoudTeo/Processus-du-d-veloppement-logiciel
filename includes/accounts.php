@@ -78,7 +78,8 @@ function generateConfirmationToken(): string
     return bin2hex(random_bytes(32));
 }
 
-// Crée le compte non confirmé (table comptes) et le profil adhérent (table adherents), renvoie id_compte.
+// Crée le compte non confirmé (table comptes) et le profil adhérent (table adherents) avec l'abonnement
+// choisi ($data['id_abonnement'], Basic s'il manque), renvoie id_compte.
 // Seul le hash du jeton est enregistré, comme pour un mot de passe.
 function createAdherentAccount(PDO $db, array $data, string $confirmationToken): int
 {
@@ -110,10 +111,10 @@ function createAdherentAccount(PDO $db, array $data, string $confirmationToken):
             'date_naissance' => $data['date_naissance'],
         ]);
 
-        // Tout nouvel adhérent commence avec l'abonnement Basic (il peut en changer depuis son profil)
+        // Abonnement choisi à l'inscription (il pourra en changer depuis son profil)
         $adherentId = (int) $statement->fetchColumn();
         $statement->closeCursor();
-        assignDefaultSubscription($db, $adherentId, new DateTimeImmutable());
+        assignInitialSubscription($db, $adherentId, $data['id_abonnement'] ?? null, new DateTimeImmutable());
 
         $db->commit();
 

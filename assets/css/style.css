@@ -2076,3 +2076,26 @@ summary.course-dialog-remove::-webkit-details-marker { display: none; }
 
 .signup-plan-link { margin: 10px 0 0; font-size: 0.85rem; }
 .signup-plan-link a { color: var(--color-yellow); font-weight: 600; }
+
+/* Page Statistiques : fréquentation de la salle (US37) */
+.stat-part-title { margin: 32px 0 8px; }
+.stat-part-title + .muted-text { margin-bottom: 20px; }
+.stat-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 24px;
+}
+.stat-chart-grid .stat-section + .stat-section { margin-top: 0; }
+.stat-chart-grid + .stat-section { margin-top: 24px; }
+.stat-chart-split {
+    display: grid;
+    grid-template-columns: minmax(200px, 280px) 1fr;
+    gap: 24px;
+    align-items: center;
+}
+.stat-chart-small { height: 240px; }
+
+@media (max-width: 700px) {
+    .stat-chart-grid { grid-template-columns: 1fr; }
+    .stat-chart-split { grid-template-columns: 1fr; }
+}

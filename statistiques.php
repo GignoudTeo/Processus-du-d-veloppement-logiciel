@@ -1,5 +1,5 @@
 <?php
-// Statistiques des refus et des désinscriptions, réservées aux administrateurs (US8)
+// Statistiques réservées aux administrateurs : fréquentation de la salle (US37), refus et désinscriptions (US8)
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/statistics.php';
 
@@ -7,13 +7,22 @@ requireAdmin();
 
 $pageTitle  = 'Statistiques';
 $activePage = 'statistiques';
+$extraScripts = [
+    'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js',
+    'assets/js/attendance-stats.js?v=' . filemtime(__DIR__ . '/assets/js/attendance-stats.js'),
+];
 
 $filters     = parseStatisticsFilters($_GET);
 $stats       = null;
+$attendance  = null;
+$members     = [];
 $unavailable = false;
 
 try {
-    $stats = getRefusalStatistics(getDatabaseConnection(), $filters);
+    $db         = getDatabaseConnection();
+    $stats      = getRefusalStatistics($db, $filters);
+    $attendance = getAttendanceStatistics($db, $filters, new DateTimeImmutable());
+    $members    = getMembersBySubscription($db);
 } catch (PDOException $e) {
     error_log('Statistiques : ' . $e->getMessage());
     $unavailable = true;
@@ -35,8 +44,8 @@ require __DIR__ . '/includes/header.php';
 <section class="form-section">
     <div class="container admin-page">
         <p class="tag">Espace administrateur</p>
-        <h1>Refus et <span class="highlight">désinscriptions</span></h1>
-        <p class="lead">Repère les causes qui reviennent souvent. Les données restent disponibles même si la séance a été supprimée depuis.</p>
+        <h1><span class="highlight">Statistiques</span></h1>
+        <p class="lead">Les moments d'affluence de la salle, puis les refus et désinscriptions. La période s'applique aux deux.</p>
 
         <form class="period-filter" method="get" action="statistiques.php">
             <div class="field">
@@ -48,7 +57,7 @@ require __DIR__ . '/includes/header.php';
                 <input type="date" id="au" name="au" value="<?= $filters['au'] ? $filters['au']->format('Y-m-d') : '' ?>">
             </div>
             <div class="field">
-                <label for="type">Type</label>
+                <label for="type">Refus / désinscriptions</label>
                 <select id="type" name="type">
                     <option value="">Refus et désinscriptions</option>
                     <?php foreach (STAT_TYPES as $value => $label): ?>
@@ -65,6 +74,10 @@ require __DIR__ . '/includes/header.php';
         <?php if ($unavailable): ?>
             <p class="sports-message" role="status">Les statistiques ne sont pas disponibles pour le moment.</p>
         <?php else: ?>
+            <?php require __DIR__ . '/includes/attendance_stats_section.php'; ?>
+
+            <h2 class="stat-part-title">Refus et <span class="highlight">désinscriptions</span></h2>
+            <p class="muted-text">Repère les causes qui reviennent souvent. Les données restent disponibles même si la séance a été supprimée depuis.</p>
             <div class="stat-cards">
                 <?php if ($filters['type'] !== 'desinscription'): ?>
                     <div class="stat-card"><strong><?= $stats['total']['refus'] ?></strong><span>refus</span></div>

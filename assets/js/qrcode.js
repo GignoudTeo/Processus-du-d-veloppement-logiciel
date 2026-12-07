@@ -34,6 +34,10 @@
                 window.location.href = 'connexion.php'; // session expirée ou compte supprimé
                 return;
             }
+            if (response.status === 403) {
+                window.location.reload(); // hors de la plage horaire de l'abonnement : la page l'explique
+                return;
+            }
             if (!response.ok) throw new Error('HTTP ' + response.status);
             const data = await response.json();
 

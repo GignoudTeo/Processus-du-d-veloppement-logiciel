@@ -33,6 +33,7 @@ try {
 $responses = [
     'invalid_token'   => [401, ['error' => 'QR code inconnu ou expiré.']],
     'not_eligible'    => [403, ['error' => 'Ce compte ne possède pas de profil adhérent autorisé.']],
+    'access_denied'   => [403, ['error' => 'Entrée refusée : pas d\'abonnement, ou en dehors de la plage horaire de l\'abonnement.']],
     'invalid_time'    => [409, ['error' => 'Le scan est antérieur à la dernière entrée enregistrée.']],
     'entry'           => [200, ['status' => 'entry', 'message' => 'Entrée enregistrée.']],
     'exit'            => [200, ['status' => 'exit', 'message' => 'Sortie enregistrée.']],

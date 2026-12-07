@@ -4,6 +4,28 @@
 // changer de mot de passe rend les anciens QR codes inutilisables.
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/subscriptions.php';
+
+// Raison pour laquelle le compte ne peut pas entrer dans la salle maintenant, ou null s'il peut entrer.
+// Seuls les adhérents dépendent de leur abonnement (plage horaire) ; coachs et administrateurs entrent toujours
+function gymAccessDenial(PDO $db, int $accountId, DateTimeImmutable $now): ?string
+{
+    $adherentId = getAdherentIdByAccount($db, $accountId);
+    if ($adherentId === null) {
+        return null;
+    }
+
+    $subscription = getMemberSubscription($db, $adherentId);
+    if ($subscription === null) {
+        return 'Tu n\'as plus d\'abonnement : l\'accès à la salle n\'est pas possible. Choisis un abonnement depuis ton profil.';
+    }
+    if (!canEnterGymAt($subscription, $now)) {
+        return 'Ton abonnement ' . $subscription['nom'] . ' donne accès à la salle ' . formatAccessHours($subscription)
+            . ' : ton QR code sera disponible pendant cette plage horaire.';
+    }
+
+    return null;
+}
 
 // Hash du mot de passe du compte (il entre dans la signature), ou null si le compte n'existe pas
 function getPasswordHash(PDO $db, int $accountId): ?string

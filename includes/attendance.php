@@ -6,7 +6,9 @@ require_once __DIR__ . '/planning.php';
 const PASSAGE_AUTO_CLOSE_AFTER_HOURS = 24;
 const PASSAGE_AUTO_CLOSE_DURATION_MINUTES = 60;
 
-// Renvoie 'invalid_token', 'not_eligible', 'entry', 'exit' ou 'recovered_entry'.
+// Renvoie 'invalid_token', 'not_eligible', 'access_denied', 'entry', 'exit' ou 'recovered_entry'.
+// 'access_denied' : entrée refusée, l'adhérent n'a pas d'abonnement ou est hors de sa plage horaire
+// (la sortie, elle, est toujours enregistrée).
 function recordQrScan(PDO $db, string $token, ?DateTimeImmutable $now = null): string
 {
     $accountId = verifyAccessToken($db, $token);
@@ -82,6 +84,14 @@ function recordQrScan(PDO $db, string $token, ?DateTimeImmutable $now = null): s
             }
         } else {
             $status = 'entry';
+        }
+
+        // Entrée : l'abonnement doit être actif et l'heure dans sa plage d'accès
+        $subscription = getMemberSubscription($db, $adherentId);
+        if ($subscription === null || !canEnterGymAt($subscription, $now)) {
+            $db->commit();
+
+            return 'access_denied';
         }
 
         $statement = $db->prepare(

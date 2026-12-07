@@ -2,6 +2,7 @@
 // Comptes : validation des formulaires (inscription, profil, mot de passe), création et confirmation par mail,
 // modification du profil, suppression, et changement de rôle par un administrateur
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/subscriptions.php';
 
 // Nom, prénom, email, téléphone, date de naissance. Renvoie [données nettoyées, erreurs par champ]
 function validateProfile(array $input): array
@@ -98,7 +99,8 @@ function createAdherentAccount(PDO $db, array $data, string $confirmationToken):
 
         $statement = $db->prepare(
             'INSERT INTO adherents (id_compte, nom, prenom, telephone, date_naissance)
-             VALUES (:id_compte, :nom, :prenom, :telephone, :date_naissance)'
+             VALUES (:id_compte, :nom, :prenom, :telephone, :date_naissance)
+             RETURNING id_adherent'
         );
         $statement->execute([
             'id_compte'      => $accountId,
@@ -107,6 +109,11 @@ function createAdherentAccount(PDO $db, array $data, string $confirmationToken):
             'telephone'      => $data['telephone'],
             'date_naissance' => $data['date_naissance'],
         ]);
+
+        // Tout nouvel adhérent commence avec l'abonnement Basic (il peut en changer depuis son profil)
+        $adherentId = (int) $statement->fetchColumn();
+        $statement->closeCursor();
+        assignDefaultSubscription($db, $adherentId, new DateTimeImmutable());
 
         $db->commit();
 

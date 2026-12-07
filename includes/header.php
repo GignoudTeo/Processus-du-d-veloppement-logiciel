@@ -11,6 +11,7 @@ $flash      = takeFlash();
 $navLinks = [
     'accueil' => ['label' => 'Accueil', 'href' => 'index.php'],
     'sports'  => ['label' => 'Nos sports', 'href' => 'sports.php'],
+    'abonnements' => ['label' => 'Abonnements', 'href' => 'abonnements.php'],
 ];
 if ($user) {
     $navLinks['planning'] = ['label' => 'Planning', 'href' => 'planning.php'];
@@ -20,12 +21,15 @@ $navLinks['qrcode'] = ['label' => 'Mon QR code', 'href' => 'qrcode.php'];
 $isAdmin = $user && $user['role'] === 'admin';
 $roleLabels = ['adherent' => 'Adhérent', 'coach' => 'Coach', 'admin' => 'Administrateur'];
 
-// Pastille du menu Admin : nombre de demandes coach en attente
-$pendingRequests = 0;
+// Pastilles du menu Admin : demandes coach et demandes d'arrêt d'abonnement en attente
+$pendingRequests     = 0;
+$pendingStopRequests = 0;
 if ($isAdmin) {
     require_once __DIR__ . '/coach_requests.php';
+    require_once __DIR__ . '/subscriptions.php';
     try {
-        $pendingRequests = countPendingCoachRequests(getDatabaseConnection());
+        $pendingRequests     = countPendingCoachRequests(getDatabaseConnection());
+        $pendingStopRequests = countPendingStopRequests(getDatabaseConnection());
     } catch (PDOException $e) {
         error_log('Header : ' . $e->getMessage());
     }
@@ -82,10 +86,10 @@ if ($isCoach) {
 
             <div class="nav-actions">
                 <?php if ($isAdmin): ?>
-                    <details class="nav-dropdown<?= in_array($activePage, ['administration', 'demandes', 'creer-seance', 'statistiques'], true) ? ' is-current' : '' ?>">
+                    <details class="nav-dropdown<?= in_array($activePage, ['administration', 'demandes', 'demandes-arret', 'creer-seance', 'statistiques'], true) ? ' is-current' : '' ?>">
                         <summary>
                             Admin
-                            <?php if ($pendingRequests > 0): ?><span class="nav-badge"><?= $pendingRequests ?></span><?php endif; ?>
+                            <?php if ($pendingRequests + $pendingStopRequests > 0): ?><span class="nav-badge"><?= $pendingRequests + $pendingStopRequests ?></span><?php endif; ?>
                         </summary>
                         <div class="nav-dropdown-menu">
                             <p class="nav-dropdown-title">Administration</p>
@@ -93,6 +97,10 @@ if ($isCoach) {
                             <a href="demandes-coach.php" class="<?= $activePage === 'demandes' ? 'active' : '' ?>">
                                 Demandes coach
                                 <?php if ($pendingRequests > 0): ?><span class="nav-badge"><?= $pendingRequests ?></span><?php endif; ?>
+                            </a>
+                            <a href="demandes-arret.php" class="<?= $activePage === 'demandes-arret' ? 'active' : '' ?>">
+                                Arrêts d'abonnement
+                                <?php if ($pendingStopRequests > 0): ?><span class="nav-badge"><?= $pendingStopRequests ?></span><?php endif; ?>
                             </a>
                             <a href="creer-seance.php?type=privee" class="<?= $activePage === 'creer-seance' ? 'active' : '' ?>">Créer une séance privatisée</a>
                             <a href="statistiques.php" class="<?= $activePage === 'statistiques' ? 'active' : '' ?>">Statistiques</a>

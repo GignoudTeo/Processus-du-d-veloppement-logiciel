@@ -238,7 +238,10 @@ require __DIR__ . '/includes/header.php';
                                 <?php foreach ($course['liste_attente'] as $member): ?>
                                     <li>
                                         <details class="member-profile-toggle">
-                                            <summary><?= htmlspecialchars($member['prenom'] . ' ' . $member['nom']) ?></summary>
+                                            <summary>
+                                                <?= htmlspecialchars($member['prenom'] . ' ' . $member['nom']) ?>
+                                                <?php if ($member['abonnement']): ?><span class="tt-chip"><?= htmlspecialchars($member['abonnement']) ?></span><?php endif; ?>
+                                            </summary>
                                             <?php $memberDateLabel = 'Sur la liste depuis le'; require __DIR__ . '/includes/member_profile.php'; ?>
                                         </details>
                                     </li>

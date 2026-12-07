@@ -1,8 +1,10 @@
 <?php
-// Espace adhérent « Mon profil » : modifier ses informations, changer de mot de passe, supprimer son compte
+// Espace adhérent « Mon profil » : abonnement (changer d'abonnement, demander son arrêt à l'admin),
+// modifier ses informations, changer de mot de passe, supprimer son compte
 require_once __DIR__ . '/includes/accounts.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/form.php';
+require_once __DIR__ . '/includes/subscriptions.php';
 
 $user = requireLogin();
 
@@ -18,6 +20,8 @@ $profileErrors  = [];
 $passwordErrors = [];
 $deleteErrors   = [];
 $globalError    = null;
+$now            = new DateTimeImmutable();
+$adherentId     = $profile ? getAdherentIdByAccount($db, $accountId) : null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $profile) {
     $action = $_POST['action'] ?? '';
@@ -41,6 +45,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $profile) {
                 header('Location: compte.php');
                 exit;
             }
+        } elseif ($action === 'abonnement' && $adherentId !== null) {
+            // Changement immédiat, sans paiement (US31)
+            $subscriptionId = filter_var($_POST['id_abonnement'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $result         = $subscriptionId === false ? 'not_found' : changeSubscription($db, $adherentId, $subscriptionId, $now);
+            $messages       = [
+                'changed'    => 'Ton abonnement est changé : ses avantages s\'appliquent dès maintenant.',
+                'subscribed' => 'Ton nouvel abonnement est actif : ses avantages s\'appliquent dès maintenant.',
+                'same'       => 'C\'est déjà ton abonnement.',
+                'not_found'  => 'Cet abonnement n\'existe pas.',
+            ];
+            setFlash($messages[$result]);
+            header('Location: compte.php#abonnement');
+            exit;
+        } elseif ($action === 'arret_abonnement' && $adherentId !== null) {
+            // Pas de désabonnement direct : la demande part à l'administrateur (US32)
+            $result   = requestSubscriptionStop($db, $adherentId, (string) ($_POST['motif_arret'] ?? ''), $now);
+            $messages = [
+                'requested'       => 'Ta demande d\'arrêt est envoyée à l\'administrateur. Sa réponse s\'affichera ici.',
+                'already_pending' => 'Tu as déjà une demande d\'arrêt en attente.',
+                'no_subscription' => 'Tu n\'as pas d\'abonnement à arrêter.',
+                'too_long'        => 'Ton message est trop long (' . SUBSCRIPTION_TEXT_MAX . ' caractères maximum).',
+            ];
+            setFlash($messages[$result]);
+            header('Location: compte.php#abonnement');
+            exit;
         } elseif ($action === 'mot_de_passe') {
             if (!checkPassword($db, $accountId, $_POST['actuel'] ?? '')) {
                 $passwordErrors['actuel'] = 'Mot de passe actuel incorrect.';
@@ -80,6 +109,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $profile) {
     }
 }
 
+// Abonnement actuel, les autres abonnements possibles et la dernière demande d'arrêt
+$subscription  = null;
+$subscriptions = [];
+$stopRequest   = null;
+if ($adherentId !== null) {
+    try {
+        $subscription  = getMemberSubscription($db, $adherentId);
+        $subscriptions = getSubscriptions($db);
+        $stopRequest   = getLatestStopRequest($db, $adherentId);
+    } catch (PDOException $e) {
+        error_log('Mon compte (abonnement) : ' . $e->getMessage());
+    }
+}
+$otherSubscriptions = array_filter(
+    $subscriptions,
+    fn (array $s) => $subscription === null || (int) $s['id_abonnement'] !== (int) $subscription['id_abonnement']
+);
+$stopPending = $stopRequest !== null && $stopRequest['statut'] === 'en_attente';
+
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -97,6 +145,92 @@ require __DIR__ . '/includes/header.php';
         <?php else: ?>
             <?php if ($globalError): ?>
                 <p class="form-alert" role="alert"><?= htmlspecialchars($globalError) ?></p>
+            <?php endif; ?>
+
+            <?php if ($adherentId !== null && $subscriptions !== []): ?>
+                <div class="form-card subscription-card" id="abonnement">
+                    <h2>Mon abonnement</h2>
+
+                    <?php if ($subscription): ?>
+                        <p class="subscription-current">
+                            <span class="course-badge is-accepted"><?= htmlspecialchars($subscription['nom']) ?></span>
+                            <?php if ($subscription['date_debut_abonnement']): ?>
+                                depuis le <?= toLocalTime($subscription['date_debut_abonnement'])->format('d/m/Y') ?>
+                            <?php endif; ?>
+                        </p>
+                        <dl class="subscription-perks">
+                            <dt>Séances avec coach</dt>
+                            <dd><?= formatCoachSessions($subscription) ?></dd>
+                            <dt>Accès à la salle</dt>
+                            <dd><?= formatAccessHours($subscription) ?></dd>
+                            <dt>Liste d'attente</dt>
+                            <dd>Priorité <?= mb_strtolower(formatWaitingListPriority($subscription)) ?></dd>
+                        </dl>
+                    <?php else: ?>
+                        <p class="muted-text">
+                            Tu n'as plus d'abonnement : tu ne peux plus réserver de séance avec coach ni entrer dans la salle.
+                            Choisis un abonnement pour en profiter à nouveau.
+                        </p>
+                    <?php endif; ?>
+
+                    <?php if ($stopRequest): ?>
+                        <div class="subscription-request is-<?= htmlspecialchars($stopRequest['statut']) ?>" role="status">
+                            <?php if ($stopRequest['statut'] === 'en_attente'): ?>
+                                <strong>Demande d'arrêt envoyée</strong> le <?= toLocalTime($stopRequest['date_demande'])->format('d/m/Y') ?> :
+                                en attente de la réponse de l'administrateur.
+                            <?php elseif ($stopRequest['statut'] === 'acceptee'): ?>
+                                <strong>Demande d'arrêt acceptée</strong> le <?= toLocalTime($stopRequest['date_traitement'])->format('d/m/Y') ?>
+                                (abonnement <?= htmlspecialchars($stopRequest['nom_abonnement'] ?? '') ?>).
+                            <?php else: ?>
+                                <strong>Demande d'arrêt refusée</strong> le <?= toLocalTime($stopRequest['date_traitement'])->format('d/m/Y') ?>.
+                            <?php endif; ?>
+                            <?php if ($stopRequest['reponse']): ?>
+                                <p class="subscription-answer">Réponse de l'administrateur : « <?= nl2br(htmlspecialchars($stopRequest['reponse'])) ?> »</p>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <h3 class="subscription-subtitle"><?= $subscription ? 'Changer d\'abonnement' : 'Choisir un abonnement' ?></h3>
+                    <p class="muted-text">
+                        Le changement est immédiat et sans paiement.
+                        <a href="abonnements.php">Comparer les abonnements</a>
+                    </p>
+                    <div class="subscription-choices">
+                        <?php foreach ($otherSubscriptions as $other): ?>
+                            <form method="post" action="compte.php"
+                                  onsubmit="return confirm('Passer à l\'abonnement <?= htmlspecialchars($other['nom'], ENT_QUOTES) ?> ?');">
+                                <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+                                <input type="hidden" name="action" value="abonnement">
+                                <input type="hidden" name="id_abonnement" value="<?= (int) $other['id_abonnement'] ?>">
+                                <button type="submit" class="btn btn-outline btn-block">
+                                    Passer à <?= htmlspecialchars($other['nom']) ?>
+                                    <small><?= formatCoachSessions($other) ?> · <?= formatAccessHours($other) ?></small>
+                                </button>
+                            </form>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <?php if ($subscription && !$stopPending): ?>
+                        <details class="subscription-stop">
+                            <summary>Demander l'arrêt de mon abonnement</summary>
+                            <form method="post" action="compte.php"
+                                  onsubmit="return confirm('Envoyer la demande d\'arrêt à l\'administrateur ?');">
+                                <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+                                <input type="hidden" name="action" value="arret_abonnement">
+                                <p class="muted-text">
+                                    Tu ne peux pas te désabonner toi-même : ta demande est envoyée à l'administrateur.
+                                    S'il l'accepte, tu perds les avantages de ton abonnement et tes inscriptions aux séances à venir.
+                                </p>
+                                <div class="field">
+                                    <label for="motif_arret">Message <span class="optional">(facultatif)</span></label>
+                                    <textarea id="motif_arret" name="motif_arret" rows="3" maxlength="<?= SUBSCRIPTION_TEXT_MAX ?>"
+                                              placeholder="Ex. Je déménage à la fin du mois."></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-danger">Envoyer la demande d'arrêt</button>
+                            </form>
+                        </details>
+                    <?php endif; ?>
+                </div>
             <?php endif; ?>
 
             <form class="form-card" method="post" action="compte.php" novalidate>

@@ -65,12 +65,13 @@ function getCoachBookingOverview(PDO $db, ?int $coachId, DateTimeImmutable $now,
         "SELECT r.id_reservation, r.id_cours, r.statut, r.date_reservation,
                 a.id_adherent, a.prenom, a.nom, a.date_naissance, a.poids, a.taille,
                 a.nb_reservations, a.nb_reservations_rejetees, a.nb_absences,
-                cpt.email, cpt.date_creation
+                cpt.email, cpt.date_creation, ab.nom AS abonnement
          FROM reservations r
          INNER JOIN adherents a ON a.id_adherent = r.id_adherent
          INNER JOIN comptes cpt ON cpt.id_compte = a.id_compte
+         LEFT JOIN abonnements ab ON ab.id_abonnement = a.id_abonnement
          WHERE r.id_cours IN ($placeholders) AND r.statut IN ('en_attente', 'confirmee', 'liste_attente')
-         ORDER BY r.date_reservation, r.id_reservation"
+         ORDER BY " . waitingListPrioritySql('r') . " DESC, r.date_reservation, r.id_reservation"
     );
     $statement->execute($ids);
 

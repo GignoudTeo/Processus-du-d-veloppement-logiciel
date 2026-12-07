@@ -42,7 +42,16 @@ if (!isValidCsrf($_POST['csrf_token'] ?? null)) {
                 'started'            => 'Ce cours a déjà commencé : l\'inscription n\'est plus possible.',
                 'already_registered' => 'Tu es déjà inscrit(e) à ce cours.',
                 'refused'            => 'Le coach a refusé ta demande pour ce cours : tu ne peux pas la renvoyer.',
+                'no_subscription'    => 'Tu n\'as plus d\'abonnement : choisis-en un depuis ton profil pour réserver des séances.',
             ];
+            $plan = $result['subscription'];
+            if ($result['status'] === 'outside_hours') {
+                $messages['outside_hours'] = 'Ton abonnement ' . $plan['nom'] . ' donne accès à la salle ' . formatAccessHours($plan)
+                    . ' : cette séance est en dehors de ta plage horaire. Passe à un autre abonnement depuis ton profil.';
+            } elseif ($result['status'] === 'quota_reached') {
+                $messages['quota_reached'] = 'Ton abonnement ' . $plan['nom'] . ' comprend ' . formatCoachSessions($plan)
+                    . ' avec coach : tu les as déjà toutes réservées ce mois-ci. Passe à un autre abonnement depuis ton profil.';
+            }
 
             if ($result['status'] === 'overlap') {
                 setFlash('Inscription impossible : ce cours chevauche « ' . $result['conflict']['titre'] . ' » ('

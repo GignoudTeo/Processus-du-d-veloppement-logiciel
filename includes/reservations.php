@@ -9,6 +9,7 @@
 //   annulee       : a quitté la liste d'attente
 require_once __DIR__ . '/planning.php';
 require_once __DIR__ . '/history.php';
+require_once __DIR__ . '/subscriptions.php';
 
 // Statuts qui comptent comme « inscrit » : on ne peut pas se réinscrire, et ils bloquent les chevauchements
 const BOOKING_ACTIVE_STATUSES = ['en_attente', 'confirmee', 'liste_attente'];
@@ -67,15 +68,20 @@ function waitingListPosition(PDO $db, int $courseId, int $adherentId): ?int
     return $positions[$courseId] ?? null;
 }
 
-// Positions de l'adhérent dans toutes ses listes d'attente : [id_cours => position]
+// Positions de l'adhérent dans toutes ses listes d'attente : [id_cours => position].
+// Ordre de la liste : priorité de l'abonnement (Premium, Plus, puis Basic), puis date d'inscription
 function waitingListPositions(PDO $db, int $adherentId): array
 {
-    $statement = $db->prepare(
+    $priority       = waitingListPrioritySql('r');
+    $priorityBefore = waitingListPrioritySql('avant');
+    $statement      = $db->prepare(
         "SELECT r.id_cours,
                 (SELECT COUNT(*) FROM reservations avant
                  WHERE avant.id_cours = r.id_cours AND avant.statut = 'liste_attente'
-                   AND (avant.date_reservation < r.date_reservation
-                        OR (avant.date_reservation = r.date_reservation AND avant.id_reservation < r.id_reservation))
+                   AND ($priorityBefore > $priority
+                        OR ($priorityBefore = $priority
+                            AND (avant.date_reservation < r.date_reservation
+                                 OR (avant.date_reservation = r.date_reservation AND avant.id_reservation < r.id_reservation))))
                 ) + 1 AS position
          FROM reservations r
          WHERE r.id_adherent = :adherent AND r.statut = 'liste_attente'"
@@ -86,9 +92,12 @@ function waitingListPositions(PDO $db, int $adherentId): array
 }
 
 // Inscrit l'adhérent : demande « en attente » de validation, ou liste d'attente si la séance est complète.
-// Renvoie ['status' => 'requested', 'waitlisted', 'not_found', 'started', 'already_registered', 'refused' ou 'overlap',
+// L'abonnement doit couvrir l'horaire de la séance et ne pas avoir atteint son nombre de séances du mois.
+// Renvoie ['status' => 'requested', 'waitlisted', 'not_found', 'started', 'already_registered', 'refused', 'overlap',
+//                      'no_subscription', 'outside_hours' ou 'quota_reached',
 //          'position' => position dans la liste d'attente, ou null,
-//          'conflict' => cours qui chevauche ('titre', 'date_debut'), ou null]
+//          'conflict' => cours qui chevauche ('titre', 'date_debut'), ou null,
+//          'subscription' => abonnement de l'adhérent quand il bloque l'inscription, ou null]
 function registerForCourse(PDO $db, int $adherentId, int $courseId, DateTimeImmutable $now): array
 {
     $db->beginTransaction();
@@ -110,7 +119,7 @@ function registerForCourse(PDO $db, int $adherentId, int $courseId, DateTimeImmu
 
     $position = $result['status'] === 'waitlisted' ? waitingListPosition($db, $courseId, $adherentId) : null;
 
-    return $result + ['conflict' => null, 'position' => $position];
+    return $result + ['conflict' => null, 'position' => $position, 'subscription' => null];
 }
 
 // Vérifications et enregistrement de registerForCourse(), dans sa transaction (l'adhérent et le cours sont déjà verrouillés).
@@ -145,6 +154,12 @@ function attemptCourseRegistration(PDO $db, int $adherentId, int $courseId, Date
     // Une demande refusée par le coach ne peut pas être renvoyée
     if ($previousStatus === 'rejetee') {
         return ['status' => 'refused'];
+    }
+
+    // Avantages de l'abonnement : plage horaire et séances avec coach du mois
+    $blocked = checkSubscriptionForCourse($db, $adherentId, $courseId, $start, new DateTimeImmutable($course['date_fin']));
+    if ($blocked !== null) {
+        return $blocked;
     }
 
     // Pas deux séances qui se chevauchent (deux séances qui se suivent ne se chevauchent pas)
@@ -263,7 +278,7 @@ function leaveWaitingList(PDO $db, int $adherentId, int $courseId): bool
     return $statement->rowCount() > 0;
 }
 
-// S'il reste une place, la première personne de la liste d'attente devient une demande « en attente » pour le coach.
+// S'il reste une place, la première personne de la liste d'attente (abonnement le plus prioritaire, puis la plus ancienne) devient une demande « en attente » pour le coach.
 // Renvoie ['id_reservation', 'id_adherent', 'prenom', 'nom', 'email'] de cette personne, ou null
 function promoteFromWaitingList(PDO $db, int $courseId): ?array
 {
@@ -285,7 +300,7 @@ function promoteFromWaitingList(PDO $db, int $courseId): ?array
          INNER JOIN adherents a ON a.id_adherent = r.id_adherent
          INNER JOIN comptes cpt ON cpt.id_compte = a.id_compte
          WHERE r.id_cours = :cours AND r.statut = 'liste_attente'
-         ORDER BY r.date_reservation, r.id_reservation
+         ORDER BY " . waitingListPrioritySql('r') . " DESC, r.date_reservation, r.id_reservation
          LIMIT 1"
     );
     $statement->execute(['cours' => $courseId]);

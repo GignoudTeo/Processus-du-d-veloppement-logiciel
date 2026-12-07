@@ -20,6 +20,7 @@ require_once __DIR__ . '/../includes/qrcode.php';
 require_once __DIR__ . '/../includes/attendance.php';
 require_once __DIR__ . '/../includes/reservations.php';
 require_once __DIR__ . '/../includes/sports.php';
+require_once __DIR__ . '/../includes/subscriptions.php';
 
 // Base SQLite en mémoire avec les mêmes tables que Supabase : les tests ne touchent jamais la vraie base
 function createTestDatabase(): PDO
@@ -39,6 +40,21 @@ function createTestDatabase(): PDO
         email_confirme BOOLEAN NOT NULL DEFAULT FALSE,
         jeton_confirmation CHAR(64) DEFAULT NULL
     )");
+    $db->exec('CREATE TABLE abonnements (
+        id_abonnement INTEGER PRIMARY KEY AUTOINCREMENT,
+        code VARCHAR(20) NOT NULL UNIQUE,
+        nom VARCHAR(50) NOT NULL UNIQUE,
+        description TEXT DEFAULT NULL,
+        seances_coach_par_mois SMALLINT DEFAULT NULL,
+        heure_debut SMALLINT NOT NULL,
+        heure_fin SMALLINT NOT NULL,
+        priorite_liste_attente SMALLINT NOT NULL
+    )');
+    // Mêmes abonnements que dans Script_bdd.txt
+    $db->exec("INSERT INTO abonnements (id_abonnement, code, nom, description, seances_coach_par_mois, heure_debut, heure_fin, priorite_liste_attente) VALUES
+        (1, 'basic', 'Basic', 'Heures creuses', 2, 9, 17, 1),
+        (2, 'plus', 'Plus', 'Du matin au soir', 6, 6, 22, 2),
+        (3, 'premium', 'Premium', 'Sans limite', NULL, 0, 24, 3)");
     $db->exec('CREATE TABLE adherents (
         id_adherent INTEGER PRIMARY KEY AUTOINCREMENT,
         id_compte INTEGER NOT NULL UNIQUE REFERENCES comptes(id_compte) ON DELETE CASCADE,
@@ -51,8 +67,18 @@ function createTestDatabase(): PDO
         date_naissance DATE DEFAULT NULL,
         nb_reservations INTEGER NOT NULL DEFAULT 0,
         nb_reservations_rejetees INTEGER NOT NULL DEFAULT 0,
-        nb_absences INTEGER NOT NULL DEFAULT 0
+        nb_absences INTEGER NOT NULL DEFAULT 0,
+        id_abonnement INTEGER DEFAULT NULL REFERENCES abonnements(id_abonnement) ON DELETE SET NULL,
+        date_debut_abonnement TIMESTAMP DEFAULT NULL
     )');
+    $db->exec("CREATE TABLE changements_abonnement (
+        id_changement INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_adherent INTEGER NOT NULL REFERENCES adherents(id_adherent) ON DELETE CASCADE,
+        ancien_abonnement INTEGER DEFAULT NULL REFERENCES abonnements(id_abonnement) ON DELETE SET NULL,
+        nouvel_abonnement INTEGER DEFAULT NULL REFERENCES abonnements(id_abonnement) ON DELETE SET NULL,
+        type VARCHAR(20) NOT NULL CHECK (type IN ('souscription', 'changement', 'arret')),
+        date_changement TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )");
     $db->exec('CREATE TABLE coachs (
         id_coach INTEGER PRIMARY KEY AUTOINCREMENT,
         id_compte INTEGER NOT NULL UNIQUE REFERENCES comptes(id_compte) ON DELETE CASCADE,
@@ -164,6 +190,19 @@ function createTestDatabase(): PDO
         PRIMARY KEY (id_demande, id_sport)
     )');
 
+    $db->exec("CREATE TABLE demandes_arret_abonnement (
+        id_demande INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_adherent INTEGER NOT NULL REFERENCES adherents(id_adherent) ON DELETE CASCADE,
+        id_abonnement INTEGER DEFAULT NULL REFERENCES abonnements(id_abonnement) ON DELETE SET NULL,
+        motif TEXT DEFAULT NULL,
+        statut VARCHAR(20) NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'acceptee', 'refusee')),
+        reponse TEXT DEFAULT NULL,
+        date_demande TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        date_traitement TIMESTAMP DEFAULT NULL,
+        id_admin_traitement INTEGER DEFAULT NULL REFERENCES comptes(id_compte) ON DELETE SET NULL
+    )");
+    $db->exec("CREATE UNIQUE INDEX idx_demandes_arret_une_en_attente ON demandes_arret_abonnement(id_adherent) WHERE statut = 'en_attente'");
+
     return $db;
 }
 
@@ -181,12 +220,19 @@ function validRegistrationInput(array $overrides = []): array
     ], $overrides);
 }
 
-// Crée un adhérent et renvoie [id_compte, jeton de confirmation]
-function createTestAdherent(PDO $db, array $overrides = [], bool $confirmed = true): array
+// Crée un adhérent et renvoie [id_compte, jeton de confirmation].
+// Il a l'abonnement Premium (sans limite) pour que les autres tests ne dépendent pas des abonnements ;
+// $subscriptionCode change l'abonnement (null : l'abonnement par défaut d'un nouvel adhérent, Basic)
+function createTestAdherent(PDO $db, array $overrides = [], bool $confirmed = true, ?string $subscriptionCode = 'premium'): array
 {
     [$data] = validateRegistration(validRegistrationInput($overrides));
     $token     = generateConfirmationToken();
     $accountId = createAdherentAccount($db, $data, $token);
+
+    if ($subscriptionCode !== null) {
+        $db->prepare('UPDATE adherents SET id_abonnement = (SELECT id_abonnement FROM abonnements WHERE code = :code) WHERE id_compte = :id')
+            ->execute(['code' => $subscriptionCode, 'id' => $accountId]);
+    }
 
     if ($confirmed) {
         confirmEmail($db, $token);

@@ -1,5 +1,6 @@
 <?php
-// QR code d'accès à la salle : il change toutes les QR_VALIDITY secondes (voir includes/qrcode.php et assets/js/qrcode.js)
+// QR code d'accès à la salle : il change toutes les QR_VALIDITY secondes (voir includes/qrcode.php et assets/js/qrcode.js).
+// Un adhérent n'a de QR code que s'il a un abonnement et que l'heure est dans sa plage horaire d'accès
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/qrcode.php';
 
@@ -13,7 +14,9 @@ $extraScripts = [
 ];
 
 $userId    = $user['id_compte'];
-$qrPayload = generateAccessToken(getDatabaseConnection(), $userId);
+$db        = getDatabaseConnection();
+$qrPayload = generateAccessToken($db, $userId);
+$denied    = gymAccessDenial($db, $userId, new DateTimeImmutable());
 
 // Compte supprimé entre-temps : on vide la session
 if ($qrPayload === null) {
@@ -29,6 +32,10 @@ require __DIR__ . '/includes/header.php';
     <div class="container qr-page">
         <p class="tag">Accès salle</p>
         <h1>Mon QR code</h1>
+        <?php if ($denied !== null): ?>
+        <p class="form-alert" role="alert"><?= htmlspecialchars($denied) ?></p>
+        <p><a href="compte.php#abonnement" class="btn">Voir mon abonnement</a></p>
+        <?php else: ?>
         <p class="lead">Présente ce code devant la borne à l'entrée de la salle.</p>
 
         <div class="qr-card"
@@ -54,6 +61,7 @@ require __DIR__ . '/includes/header.php';
             Pour des raisons de sécurité, le code change automatiquement toutes les <?= QR_VALIDITY ?> secondes.
             Une capture d'écran ne fonctionnera donc pas.
         </p>
+        <?php endif; ?>
     </div>
 </section>
 

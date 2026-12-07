@@ -348,6 +348,21 @@ class SubscriptionTest extends TestCase
         $this->assertNull(gymAccessDenial($this->db, 101, $evening));
     }
 
+    // US34 : le scan d'entrée hors de la plage de l'abonnement est refusé, sans enregistrer de passage
+    public function testScanDEntreeRefuseHorsPlage(): void
+    {
+        [$accountId] = createTestAdherent($this->db, ['email' => 'scan@example.com'], true, 'basic');
+        $token       = generateAccessToken($this->db, $accountId);
+        $adherentId  = getAdherentIdByAccount($this->db, $accountId);
+        $passages    = fn () => (int) $this->db->query("SELECT COUNT(*) FROM passages WHERE id_adherent = $adherentId")->fetchColumn();
+
+        $this->assertSame('access_denied', recordQrScan($this->db, $token, new DateTimeImmutable('2026-11-09 19:00:00+00'))); // 20 h
+        $this->assertSame(0, $passages());
+
+        $this->assertSame('entry', recordQrScan($this->db, $token, $this->now)); // 13 h
+        $this->assertSame(1, $passages());
+    }
+
     public function testLaBorneRefuseLEntreeHorsPlageMaisPasLaSortie(): void
     {
         [$accountId] = createTestAdherent($this->db, ['email' => 'borne@example.com'], true, 'basic');

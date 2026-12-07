@@ -2001,12 +2001,15 @@ summary.course-dialog-remove::-webkit-details-marker { display: none; }
 
 .subscription-perks dd { margin: 0 0 10px; font-weight: 600; }
 
+/* Plus aucune séance avec coach ce mois-ci (US33) */
+.subscription-perks dd.is-empty { color: #ff6b6b; }
+
 .subscription-note { margin-top: 24px; }
 
 .subscription-current { display: flex; align-items: center; gap: 10px; margin: 0; }
 
 .subscription-card .subscription-perks {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 4px 20px;
     grid-auto-flow: column;
     grid-template-rows: auto auto;

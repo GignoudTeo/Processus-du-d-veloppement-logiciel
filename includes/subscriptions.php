@@ -139,6 +139,35 @@ function countCoachSessionsInMonth(PDO $db, int $adherentId, DateTimeInterface $
     return (int) $statement->fetchColumn();
 }
 
+// Séances avec coach du mois de $date (heure de Paris), pour le profil (US33).
+// Renvoie ['mois' => 'décembre', 'limite' => int|null, 'prises' => int, 'restantes' => int|null] : limite et restantes
+// valent null pour un abonnement illimité, et 0 sans abonnement. Le compte est recalculé à chaque fois :
+// il suit tout de suite une inscription, un refus, une désinscription ou un changement d'abonnement.
+function getRemainingCoachSessions(PDO $db, int $adherentId, DateTimeImmutable $date): array
+{
+    $subscription = getMemberSubscription($db, $adherentId);
+    $taken        = countCoachSessionsInMonth($db, $adherentId, $date);
+    $limit        = $subscription === null ? 0 : $subscription['seances_coach_par_mois'];
+    $month        = MONTH_NAMES[(int) $date->setTimezone(new DateTimeZone(PLANNING_TIMEZONE))->format('n') - 1];
+
+    return [
+        'mois'      => $month,
+        'limite'    => $limit === null ? null : (int) $limit,
+        'prises'    => $taken,
+        'restantes' => $limit === null ? null : max(0, (int) $limit - $taken),
+    ];
+}
+
+// « 1 sur 2 », « Illimitées »
+function formatRemainingCoachSessions(array $remaining): string
+{
+    if ($remaining['limite'] === null) {
+        return 'Illimitées';
+    }
+
+    return $remaining['restantes'] . ' sur ' . $remaining['limite'];
+}
+
 // Vérifie que l'abonnement permet de s'inscrire à cette séance.
 // Renvoie null si c'est possible, sinon ['status' => 'no_subscription', 'outside_hours' ou 'quota_reached', 'subscription' => ...]
 function checkSubscriptionForCourse(PDO $db, int $adherentId, int $courseId, DateTimeImmutable $start, DateTimeImmutable $end): ?array

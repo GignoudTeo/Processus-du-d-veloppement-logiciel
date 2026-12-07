@@ -48,8 +48,9 @@ function getDatabaseConnection(): PDO
             [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                // Le pooler Supabase utilise parfois des connexions transactionnelles :
-                // les prepared statements nommés du client PDO ne sont pas toujours conservés entre deux transactions.
+                // Le pooler Supabase (port 6543, mode transaction) peut changer de connexion entre deux requêtes :
+                // une requête préparée côté serveur n'y existe plus (« prepared statement does not exist »).
+                // PDO prépare donc les requêtes lui-même, avec le même échappement des paramètres
                 PDO::ATTR_EMULATE_PREPARES   => true,
             ]
         );

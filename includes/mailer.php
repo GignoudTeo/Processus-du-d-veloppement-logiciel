@@ -254,6 +254,68 @@ function sendNewCoachRequestMail(string $email, string $adminFirstname, string $
 }
 
 // Mail envoyé quand un participant est retiré d'une séance. $when : date et heure déjà formatées
+// Réponse de l'administrateur à une demande d'arrêt d'abonnement (US32).
+// $response : message de l'admin (raison du refus, ou mot facultatif en cas d'acceptation).
+// $cancelled : nombre de séances à venir dont l'adhérent a été retiré (arrêt accepté)
+function buildSubscriptionStopDecisionMail(string $firstname, string $planName, bool $accepted, string $response = '', int $cancelled = 0): array
+{
+    $safeName     = htmlspecialchars($firstname);
+    $safePlan     = htmlspecialchars($planName);
+    $label        = $accepted ? 'Message de l\'équipe' : 'Raison du refus';
+    $responseHtml = $response === ''
+        ? ''
+        : '<p style="font-size: 16px; margin: 20px 0 4px;"><strong>' . $label . ' :</strong></p>'
+          . '<p style="font-size: 15px; margin: 0; padding: 12px 16px; border-left: 4px solid #ffd100; background: #161616;">'
+          . nl2br(htmlspecialchars($response)) . '</p>';
+    $profileUrl = APP_URL . '/compte.php#abonnement';
+
+    if ($accepted) {
+        $cancelledText = $cancelled > 0
+            ? 'Tu as été désinscrit(e) de ' . $cancelled . ' séance' . ($cancelled > 1 ? 's' : '') . ' à venir.'
+            : '';
+        $intro = "Ta demande d'arrêt est acceptée : ton abonnement {$planName} est arrêté.";
+        $after = "Tu n'as plus d'abonnement : tu ne peux plus réserver de séance avec coach ni entrer dans la salle. "
+            . 'Tu peux reprendre un abonnement à tout moment depuis ton profil.';
+        $button = mailButton('Reprendre un abonnement', $profileUrl);
+    } else {
+        $cancelledText = '';
+        $intro  = "Ta demande d'arrêt de ton abonnement {$planName} n'a pas été acceptée.";
+        $after  = 'Ton abonnement reste actif, avec tous ses avantages. Tu pourras refaire une demande depuis ton profil.';
+        $button = mailButton('Voir mon abonnement', $profileUrl);
+    }
+    $safeIntro     = str_replace(htmlspecialchars($planName), "<strong>{$safePlan}</strong>", htmlspecialchars($intro));
+    $cancelledHtml = $cancelledText === '' ? '' : '<p style="font-size: 16px;">' . htmlspecialchars($cancelledText) . '</p>';
+    $safeAfter     = htmlspecialchars($after);
+
+    $html = mailLayout(<<<HTML
+        <p style="font-size: 16px;">Bonjour {$safeName},</p>
+        <p style="font-size: 16px;">{$safeIntro}</p>
+        {$responseHtml}
+        <p style="font-size: 16px; margin-top: 20px;">{$safeAfter}</p>
+        {$cancelledHtml}
+        <p style="margin: 28px 0 0;">{$button}</p>
+        HTML);
+
+    $text = "Bonjour {$firstname},\n\n"
+        . "{$intro}\n\n"
+        . ($response === '' ? '' : "{$label} :\n{$response}\n\n")
+        . "{$after}\n"
+        . ($cancelledText === '' ? '' : "{$cancelledText}\n")
+        . "\nMon abonnement : {$profileUrl}\n\n"
+        . "Une question ? Réponds simplement à ce mail.";
+
+    return [
+        'subject' => ($accepted ? 'Arrêt de ton abonnement ' : 'Ta demande d\'arrêt d\'abonnement ') . APP_NAME,
+        'html'    => $html,
+        'text'    => $text,
+    ];
+}
+
+function sendSubscriptionStopDecisionMail(string $email, string $firstname, string $planName, bool $accepted, string $response = '', int $cancelled = 0): bool
+{
+    return sendMail($email, $firstname, buildSubscriptionStopDecisionMail($firstname, $planName, $accepted, $response, $cancelled));
+}
+
 function buildParticipantRemovedMail(string $firstname, string $courseTitle, string $when, string $reason = ''): array
 {
     $safeName   = htmlspecialchars($firstname);

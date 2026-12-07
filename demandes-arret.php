@@ -1,8 +1,9 @@
 <?php
 // Espace admin : demandes d'arrêt d'abonnement des adhérents (US32), en attente ou traitées.
 // Accepter retire l'abonnement (et donc ses avantages) ; refuser demande une réponse. La réponse est affichée
-// sur le profil de l'adhérent
+// sur le profil de l'adhérent, qui reçoit aussi la décision par mail
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/mailer.php';
 require_once __DIR__ . '/includes/subscriptions.php';
 
 $user = requireAdmin();
@@ -26,18 +27,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pageError = 'Demande ou action invalide.';
     } else {
         try {
+            // Lu avant le traitement : nom de l'abonnement au moment de la demande
+            $member    = getStopRequestMember($db, $requestId);
+            $cancelled = 0;
+
             if ($action === 'accepter') {
-                $result = acceptStopRequest($db, $requestId, (int) $user['id_compte'], $response, $now);
-                $status = $result['status'];
-                $done   = 'La demande est acceptée : l\'adhérent n\'a plus d\'abonnement.'
-                    . ($result['cancelled'] > 0 ? ' Il a été retiré de ' . $result['cancelled'] . ' séance(s) à venir.' : '');
+                $result    = acceptStopRequest($db, $requestId, (int) $user['id_compte'], $response, $now);
+                $status    = $result['status'];
+                $cancelled = $result['cancelled'];
+                $done      = 'La demande est acceptée : l\'adhérent n\'a plus d\'abonnement.'
+                    . ($cancelled > 0 ? ' Il a été retiré de ' . $cancelled . ' séance(s) à venir.' : '');
             } else {
                 $status = refuseStopRequest($db, $requestId, (int) $user['id_compte'], $response, $now);
                 $done   = 'La demande est refusée : l\'adhérent verra ta réponse sur son profil.';
             }
 
             if (in_array($status, ['accepted', 'refused'], true)) {
-                setFlash($done);
+                // Mail à l'adhérent avec la décision et la réponse de l'admin
+                $mailSent = $member && sendSubscriptionStopDecisionMail(
+                    $member['email'], $member['prenom'], $member['nom_abonnement'] ?? '',
+                    $status === 'accepted', trim($response), $cancelled
+                );
+                setFlash($done . ($mailSent ? ' Un mail a été envoyé à l\'adhérent.' : ' Le mail à l\'adhérent n\'a pas pu être envoyé.'));
                 header('Location: demandes-arret.php');
                 exit;
             }

@@ -48,6 +48,9 @@ function getDatabaseConnection(): PDO
             [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                // Le pooler Supabase utilise parfois des connexions transactionnelles :
+                // les prepared statements nommés du client PDO ne sont pas toujours conservés entre deux transactions.
+                PDO::ATTR_EMULATE_PREPARES   => true,
             ]
         );
 

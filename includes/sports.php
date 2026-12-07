@@ -1,6 +1,8 @@
 <?php
+// Sports proposés par la salle et leurs catégories
 require_once __DIR__ . '/config.php';
 
+// Catégories de sports, par ordre alphabétique
 function getCategories(PDO $connection): array
 {
     $statement = $connection->query(
@@ -10,6 +12,7 @@ function getCategories(PDO $connection): array
     return $statement->fetchAll(PDO::FETCH_ASSOC);
 }
 
+// Sports avec leur catégorie, triés par catégorie puis par nom. $categoryId : seulement ceux de cette catégorie
 function getSports(PDO $connection, ?int $categoryId = null): array
 {
     $sql = 'SELECT sports.id_sport, sports.nom_sport, sports.description,

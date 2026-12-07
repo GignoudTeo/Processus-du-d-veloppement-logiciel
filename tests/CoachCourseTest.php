@@ -340,13 +340,15 @@ class CoachCourseTest extends TestCase
 
     // ---------- Annulation d'une séance (US14) ----------
 
+    // Motif choisi dans CANCELLATION_REASONS ou écrit dans « Autre » (formulaire de seance.php)
     public function testMotifDAnnulationObligatoire(): void
     {
-        $this->assertNotNull(validateCancellationReason('')['error']);
-        $this->assertNotNull(validateCancellationReason("   \n ")['error']);
-        $this->assertNotNull(validateCancellationReason(str_repeat('a', COURSE_CANCEL_REASON_MAX + 1))['error']);
+        $this->assertNotNull(validateReason('', '', CANCELLATION_REASONS)['error']);
+        $this->assertNotNull(validateReason(REASON_OTHER, "   \n ", CANCELLATION_REASONS)['error']);
+        $this->assertNotNull(validateReason(REASON_OTHER, str_repeat('a', REASON_MAX + 1), CANCELLATION_REASONS)['error']);
 
-        $this->assertSame(['motif' => 'Coach malade', 'error' => null], validateCancellationReason('  Coach malade '));
+        $this->assertSame(['motif' => 'Coach malade', 'error' => null], validateReason(REASON_OTHER, '  Coach malade ', CANCELLATION_REASONS));
+        $this->assertSame(['motif' => 'Salle indisponible', 'error' => null], validateReason('Salle indisponible', '', CANCELLATION_REASONS));
     }
 
     private function cancel(int $courseId, int $coachId, string $now = self::BEFORE_COURSE): ?array

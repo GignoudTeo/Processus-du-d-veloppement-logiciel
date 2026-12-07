@@ -1,4 +1,5 @@
 <?php
+// QR code d'accès à la salle : il change toutes les QR_VALIDITY secondes (voir includes/qrcode.php et assets/js/qrcode.js)
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/qrcode.php';
 

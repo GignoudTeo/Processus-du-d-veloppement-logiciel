@@ -1,4 +1,6 @@
 <?php
+// Haut de chaque page : <head>, menu selon le rôle (avec les pastilles de demandes en attente) et message flash.
+// Variables facultatives définies par la page avant l'inclusion : $pageTitle, $activePage (lien du menu à surligner)
 require_once __DIR__ . '/auth.php';
 
 $pageTitle  = $pageTitle ?? APP_NAME;

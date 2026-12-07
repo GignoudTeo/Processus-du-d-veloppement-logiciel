@@ -8,6 +8,7 @@ require_once __DIR__ . '/../includes/reservations.php';
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 
+// Envoie la réponse JSON avec son code HTTP et arrête le script
 function respond(int $code, array $body): never
 {
     http_response_code($code);
@@ -52,7 +53,7 @@ try {
         respond(400, ['error' => 'Action inconnue.']);
     }
 
-    [$data, $errors] = validateMeasurement($input, new DateTimeImmutable('now', new DateTimeZone('Europe/Paris')));
+    [$data, $errors] = validateMeasurement($input, new DateTimeImmutable('now', new DateTimeZone(PLANNING_TIMEZONE)));
     if ($errors !== []) {
         respond(422, ['errors' => $errors]);
     }

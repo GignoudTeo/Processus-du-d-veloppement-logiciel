@@ -28,7 +28,7 @@ try {
     $unavailable = true;
 }
 
-$today = (new DateTimeImmutable('now', new DateTimeZone('Europe/Paris')))->format('Y-m-d');
+$today = (new DateTimeImmutable('now', new DateTimeZone(PLANNING_TIMEZONE)))->format('Y-m-d');
 
 require __DIR__ . '/includes/header.php';
 ?>

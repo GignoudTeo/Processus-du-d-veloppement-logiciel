@@ -51,6 +51,7 @@ function validateCourseCoach(string $value, array $coaches): ?int
     return in_array($coachId, array_map('intval', array_column($coaches, 'id_coach')), true) ? $coachId : null;
 }
 
+// Salles avec leur capacité, par ordre alphabétique
 function getRooms(PDO $db): array
 {
     return $db->query('SELECT id_salle, nom_salle, capacite FROM salles ORDER BY nom_salle')->fetchAll(PDO::FETCH_ASSOC);
@@ -70,6 +71,17 @@ function getCourse(PDO $db, int $courseId): ?array
     $statement->execute(['id' => $courseId]);
 
     return $statement->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+// Personnes à prévenir si la séance est annulée : validées, en attente de validation ou en liste d'attente
+function countActiveBookings(PDO $db, int $courseId): int
+{
+    $statement = $db->prepare(
+        "SELECT COUNT(*) FROM reservations WHERE id_cours = :id AND statut IN ('en_attente', 'confirmee', 'liste_attente')"
+    );
+    $statement->execute(['id' => $courseId]);
+
+    return (int) $statement->fetchColumn();
 }
 
 // Comme getCourse(), mais null si le cours appartient à un autre coach
@@ -320,23 +332,6 @@ function deleteCourse(PDO $db, int $courseId, int $coachId): bool
     return $statement->rowCount() > 0;
 }
 
-const COURSE_CANCEL_REASON_MAX = 1000;
-
-// Motif d'annulation nettoyé, ou message d'erreur : ['motif' => ..., 'error' => null|string]
-function validateCancellationReason(string $reason): array
-{
-    $reason = trim($reason);
-
-    if ($reason === '') {
-        return ['motif' => $reason, 'error' => 'Indique le motif de l\'annulation : il est envoyé par mail aux inscrits.'];
-    }
-    if (mb_strlen($reason) > COURSE_CANCEL_REASON_MAX) {
-        return ['motif' => $reason, 'error' => COURSE_CANCEL_REASON_MAX . ' caractères maximum.'];
-    }
-
-    return ['motif' => $reason, 'error' => null];
-}
-
 // Annule une séance à venir : elle est supprimée, après avoir été enregistrée dans l'historique
 // (une ligne pour le coach, une par inscrit pour leur historique). Renvoie les inscrits à prévenir
 // (validés, en attente et en liste d'attente) : [['prenom', 'email', 'statut'], ...].
@@ -388,9 +383,8 @@ function cancelCourse(PDO $db, int $courseId, int $coachId, string $reason, ?Dat
 // Ligne de la base -> valeurs du formulaire, en heure de Paris
 function courseToFormData(array $course): array
 {
-    $timezone = new DateTimeZone(PLANNING_TIMEZONE);
-    $start    = (new DateTimeImmutable($course['date_debut']))->setTimezone($timezone);
-    $end      = (new DateTimeImmutable($course['date_fin']))->setTimezone($timezone);
+    $start    = toLocalTime($course['date_debut']);
+    $end      = toLocalTime($course['date_fin']);
 
     return [
         'titre'         => $course['titre'],

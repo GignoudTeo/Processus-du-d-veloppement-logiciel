@@ -176,11 +176,13 @@ function coachRequestUrl(int $requestId): string
     return APP_URL . '/demandes-coach.php?demande=' . $requestId . '#demande-' . $requestId;
 }
 
+// Pastille du menu Admin
 function countPendingCoachRequests(PDO $db): int
 {
     return (int) $db->query("SELECT COUNT(*) FROM demandes_coach WHERE statut = 'en_attente'")->fetchColumn();
 }
 
+// Une demande (tous statuts), ou null si elle n'existe pas
 function getCoachRequest(PDO $db, int $requestId): ?array
 {
     $statement = $db->prepare('SELECT * FROM demandes_coach WHERE id_demande = :id');
@@ -189,6 +191,7 @@ function getCoachRequest(PDO $db, int $requestId): ?array
     return $statement->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+// Clôture une demande : 'acceptee' ou 'refusee', avec l'administrateur qui l'a traitée et la date
 function markCoachRequest(PDO $db, int $requestId, string $status, int $adminId, ?string $reason = null): void
 {
     $db->prepare(

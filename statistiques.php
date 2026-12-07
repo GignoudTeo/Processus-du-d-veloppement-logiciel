@@ -19,8 +19,7 @@ try {
     $unavailable = true;
 }
 
-$timezone   = new DateTimeZone(PLANNING_TIMEZONE);
-$formatDate = fn (string $date, string $format = 'd/m/Y') => (new DateTimeImmutable($date))->setTimezone($timezone)->format($format);
+$formatDate = fn (string $date, string $format = 'd/m/Y') => toLocalTime($date)->format($format);
 $typeLabels = ['refus' => 'Refus', 'desinscription' => 'Désinscription'];
 
 // Barre horizontale proportionnelle au plus grand total du tableau

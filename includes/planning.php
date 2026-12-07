@@ -1,11 +1,12 @@
 <?php
+// Planning des cours : lecture des séances, filtres, semaines, mise en page de la grille,
+// et fonctions de dates partagées par tout le site (conversion UTC <-> heure de Paris, libellés en français)
 require_once __DIR__ . '/config.php';
 
-const PLANNING_TIMEZONE = 'Europe/Paris';
-
-const DAY_NAMES   = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
-                     'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const DAY_NAMES         = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+const MONTH_NAMES       = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
+                           'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const SHORT_MONTH_NAMES = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 // Cours triés par date. Filtres possibles :
 // 'sport' et 'coach' (id), 'from' / 'to' (cours qui commencent dans [from, to[)
@@ -40,7 +41,7 @@ function getNextCourseDate(PDO $db, DateTimeInterface $after, array $filters = [
     $statement->execute($params);
     $date = $statement->fetchColumn();
 
-    return $date ? (new DateTimeImmutable($date))->setTimezone(new DateTimeZone(PLANNING_TIMEZONE)) : null;
+    return $date ? toLocalTime($date) : null;
 }
 
 // Clause WHERE et paramètres pour les filtres de getCourses()
@@ -124,11 +125,25 @@ function getDefaultDay(DateTimeImmutable $weekStart, DateTimeImmutable $now, arr
     return $days[0];
 }
 
+// Date -> texte UTC ("2026-11-02 17:00:00+00"), au format des colonnes de la base.
+// Comparer des dates sous le même format marche aussi bien sur PostgreSQL que sur SQLite (tests)
 function toUtcString(DateTimeInterface $date): string
 {
     return DateTimeImmutable::createFromInterface($date)
         ->setTimezone(new DateTimeZone('UTC'))
         ->format('Y-m-d H:i:s') . '+00';
+}
+
+// Date lue dans la base (UTC) -> même instant à l'heure de Paris, pour l'affichage
+function toLocalTime(string $date): DateTimeImmutable
+{
+    return (new DateTimeImmutable($date))->setTimezone(new DateTimeZone(PLANNING_TIMEZONE));
+}
+
+// "Lundi 2 novembre 2026 à 18:00" : début d'une séance dans les mails et les messages
+function formatDateTime(DateTimeInterface $date): string
+{
+    return formatLongDate($date) . ' à ' . $date->format('H:i');
 }
 
 // Lundi 00:00 (heure de Paris) de la semaine qui contient $date
@@ -200,10 +215,8 @@ function formatWeekLabel(DateTimeImmutable $weekStart): string
 // "Lun 2 nov."
 function formatShortDayLabel(DateTimeInterface $date): string
 {
-    $months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-
     return mb_substr(DAY_NAMES[(int) $date->format('w')], 0, 3) . ' ' . $date->format('j') . ' '
-        . $months[(int) $date->format('n') - 1];
+        . SHORT_MONTH_NAMES[(int) $date->format('n') - 1];
 }
 
 // "Lundi 2 novembre 2026"
@@ -269,9 +282,8 @@ function formatDuration(int $minutes): string
 // Ajoute à une ligne de getCourses() : debut, fin (heure de Paris), minutes, duree, nb_inscrits (int), termine, complet
 function prepareCourse(array $course, DateTimeImmutable $now): array
 {
-    $timezone = new DateTimeZone(PLANNING_TIMEZONE);
-    $start    = (new DateTimeImmutable($course['date_debut']))->setTimezone($timezone);
-    $end      = (new DateTimeImmutable($course['date_fin']))->setTimezone($timezone);
+    $start    = toLocalTime($course['date_debut']);
+    $end      = toLocalTime($course['date_fin']);
 
     $course['debut']       = $start;
     $course['fin']         = $end;

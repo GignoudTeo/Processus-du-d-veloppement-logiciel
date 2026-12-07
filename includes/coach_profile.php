@@ -23,7 +23,6 @@ function isPresentDuring(array $passage, DateTimeImmutable $start, DateTimeImmut
 //                  'statut' => 'realisee' ou 'a_venir']
 function getCoachSessions(PDO $db, int $coachId, array $period, DateTimeImmutable $now): array
 {
-    $timezone = new DateTimeZone(PLANNING_TIMEZONE);
     [$range, $rangeParams] = periodCondition($period, 'c.date_debut');
 
     $statement = $db->prepare(
@@ -71,8 +70,8 @@ function getCoachSessions(PDO $db, int $coachId, array $period, DateTimeImmutabl
 
     $sessions = [];
     foreach ($courses as $course) {
-        $start   = (new DateTimeImmutable($course['date_debut']))->setTimezone($timezone);
-        $end     = (new DateTimeImmutable($course['date_fin']))->setTimezone($timezone);
+        $start   = toLocalTime($course['date_debut']);
+        $end     = toLocalTime($course['date_fin']);
         $members = $validated[(int) $course['id_cours']] ?? [];
         $done    = $end <= $now;
 
@@ -117,15 +116,13 @@ function getCoachCancelledSessions(PDO $db, int $coachId, array $period): array
     );
     $statement->execute(['coach' => $coachId] + $rangeParams);
 
-    $timezone = new DateTimeZone(PLANNING_TIMEZONE);
-
     return array_map(fn (array $row) => [
         'id_cours'      => (int) $row['id_cours'],
         'titre'         => $row['titre_cours'],
-        'debut'         => (new DateTimeImmutable($row['date_cours']))->setTimezone($timezone),
+        'debut'         => toLocalTime($row['date_cours']),
         'salle'         => $row['nom_salle'],
         'motif'         => $row['motif'],
-        'date_annulation' => (new DateTimeImmutable($row['date_evenement']))->setTimezone($timezone),
+        'date_annulation' => toLocalTime($row['date_evenement']),
     ], $statement->fetchAll(PDO::FETCH_ASSOC));
 }
 
@@ -148,7 +145,6 @@ function coachProfileSummary(array $sessions): array
 // Présents par semaine ('semaine') ou par mois ('mois'), du plus ancien au plus récent : [['label', 'presents'], ...]
 function presenceTimeline(array $sessions, string $unit = 'semaine'): array
 {
-    $months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     $points = [];
 
     foreach ($sessions as $session) {
@@ -157,7 +153,7 @@ function presenceTimeline(array $sessions, string $unit = 'semaine'): array
         }
         if ($unit === 'mois') {
             $key   = $session['debut']->format('Y-m');
-            $label = $months[(int) $session['debut']->format('n') - 1] . ' ' . $session['debut']->format('Y');
+            $label = SHORT_MONTH_NAMES[(int) $session['debut']->format('n') - 1] . ' ' . $session['debut']->format('Y');
         } else {
             $monday = $session['debut']->modify('monday this week');
             $key    = $monday->format('Y-m-d');
@@ -185,11 +181,9 @@ function getCoachIncidents(PDO $db, int $coachId, array $period): array
     );
     $statement->execute(['coach' => $coachId] + $rangeParams);
 
-    $timezone = new DateTimeZone(PLANNING_TIMEZONE);
-
     return array_map(fn (array $row) => [
         'titre'       => $row['titre_cours'],
-        'debut'       => (new DateTimeImmutable($row['date_cours']))->setTimezone($timezone),
+        'debut'       => toLocalTime($row['date_cours']),
         'description' => $row['description'],
     ], $statement->fetchAll(PDO::FETCH_ASSOC));
 }

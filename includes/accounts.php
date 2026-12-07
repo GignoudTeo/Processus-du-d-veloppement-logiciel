@@ -1,4 +1,6 @@
 <?php
+// Comptes : validation des formulaires (inscription, profil, mot de passe), création et confirmation par mail,
+// modification du profil, suppression, et changement de rôle par un administrateur
 require_once __DIR__ . '/config.php';
 
 // Nom, prénom, email, téléphone, date de naissance. Renvoie [données nettoyées, erreurs par champ]
@@ -48,6 +50,7 @@ function validateNewPassword(string $password, string $confirmation): array
     return [];
 }
 
+// Formulaire d'inscription : profil + mot de passe. Renvoie [données nettoyées, erreurs par champ]
 function validateRegistration(array $input): array
 {
     [$data, $errors] = validateProfile($input);
@@ -139,6 +142,8 @@ function getAdherentProfile(PDO $db, int $accountId): ?array
     return $statement->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+// Tous les comptes (plus récents d'abord) avec le nom de leur profil, pour la page d'administration.
+// $search : filtre sur l'email, le nom ou le prénom (sans tenir compte des majuscules)
 function getAccountsForAdmin(PDO $db, string $search = ''): array
 {
     $sql =
@@ -172,6 +177,7 @@ function getAccountsForAdmin(PDO $db, string $search = ''): array
     return $statement->fetchAll();
 }
 
+// ['email', 'role', 'prenom'] d'un compte, pour lui envoyer un mail. null si le compte n'existe pas
 function getAccountNotificationDetails(PDO $db, int $accountId): ?array
 {
     $statement = $db->prepare(
@@ -188,6 +194,9 @@ function getAccountNotificationDetails(PDO $db, int $accountId): ?array
     return $statement->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+// Change le rôle d'un compte et crée le profil du nouveau rôle s'il n'existe pas encore (nom et prénom recopiés).
+// Renvoie 'changed', ou la raison du refus : 'not_found', 'unchanged', 'self_change_forbidden' (son propre compte),
+// 'last_admin' (il doit toujours rester un administrateur) ou 'profile_missing' (aucun nom connu pour ce compte)
 function changeAccountRole(PDO $db, int $accountId, string $newRole, int $actingAdminId): string
 {
     $roleTables = [
@@ -276,6 +285,7 @@ function changeAccountRole(PDO $db, int $accountId, string $newRole, int $acting
     }
 }
 
+// Enregistre le profil validé par validateProfile() : email (table comptes) et infos de l'adhérent
 function updateAdherentProfile(PDO $db, int $accountId, array $data): void
 {
     $db->beginTransaction();
@@ -303,6 +313,7 @@ function updateAdherentProfile(PDO $db, int $accountId, array $data): void
     }
 }
 
+// Vrai si $password est le mot de passe actuel du compte (avant un changement de mot de passe ou une suppression)
 function checkPassword(PDO $db, int $accountId, string $password): bool
 {
     $statement = $db->prepare('SELECT mot_de_passe_hash FROM comptes WHERE id_compte = :id');
@@ -312,6 +323,7 @@ function checkPassword(PDO $db, int $accountId, string $password): bool
     return $hash !== false && password_verify($password, $hash);
 }
 
+// Seul le hash est enregistré. Changer de mot de passe invalide aussi les QR codes déjà affichés (voir qrcode.php)
 function updatePassword(PDO $db, int $accountId, string $password): void
 {
     $db->prepare('UPDATE comptes SET mot_de_passe_hash = :hash WHERE id_compte = :id')

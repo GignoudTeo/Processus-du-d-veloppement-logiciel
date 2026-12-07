@@ -1,7 +1,6 @@
 <?php
 // Statistiques des refus et des désinscriptions, pour les administrateurs (US8)
 require_once __DIR__ . '/history.php';
-require_once __DIR__ . '/planning.php';
 
 const STAT_TYPES = ['refus' => 'Refus', 'desinscription' => 'Désinscriptions'];
 
@@ -16,24 +15,14 @@ function parseStatisticsFilters(array $input): array
 // Clause WHERE commune aux statistiques : refus et désinscriptions seulement, filtrés par période et par type
 function statisticsWhere(array $filters): array
 {
-    $conditions = ["h.type IN ('refus', 'desinscription')"];
-    $params     = [];
+    [$where, $params] = periodCondition($filters, 'h.date_evenement');
 
     if ($filters['type'] !== null) {
-        $conditions[]   = 'h.type = :type';
+        $where         .= ' AND h.type = :type';
         $params['type'] = $filters['type'];
     }
-    if ($filters['du'] !== null) {
-        $conditions[] = 'h.date_evenement >= :du';
-        $params['du'] = toUtcString($filters['du']);
-    }
-    if ($filters['au'] !== null) {
-        // "au" est inclus : jusqu'au lendemain minuit
-        $conditions[] = 'h.date_evenement < :au';
-        $params['au'] = toUtcString($filters['au']->modify('+1 day'));
-    }
 
-    return [' WHERE ' . implode(' AND ', $conditions), $params];
+    return [" WHERE h.type IN ('refus', 'desinscription')" . $where, $params];
 }
 
 // Renvoie ['total' => ['refus' => n, 'desinscription' => n],

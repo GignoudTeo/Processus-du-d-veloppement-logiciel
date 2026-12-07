@@ -1,4 +1,5 @@
 <?php
+// Page d'accueil
 $pageTitle  = 'Accueil';
 $activePage = 'accueil';
 

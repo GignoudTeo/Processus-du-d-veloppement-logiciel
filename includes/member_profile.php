@@ -1,7 +1,7 @@
 <?php
 // Profil d'un adhérent vu par le coach (page des validations) : infos, statistiques et derniers motifs
-// de refus / désinscription. Variables attendues : $member (ligne de getCoachBookingOverview),
-// $memberDateLabel (ex. « Demande du »), $formatDate (date de la base -> DateTimeImmutable en heure de Paris)
+// de refus / désinscription. Variables attendues : $member (ligne de getCoachBookingOverview)
+// et $memberDateLabel (ex. « Demande du »)
 $memberReasons = $member['historique_motifs'] ?? [];
 $reasonLabels  = ['refus' => 'Refus', 'desinscription' => 'Désinscription'];
 ?>
@@ -11,7 +11,7 @@ $reasonLabels  = ['refus' => 'Refus', 'desinscription' => 'Désinscription'];
         <?php if ($member['age'] !== null): ?><li><?= $member['age'] ?> ans</li><?php endif; ?>
         <?php if ($member['poids']): ?><li><?= rtrim(rtrim(number_format((float) $member['poids'], 1, ',', ''), '0'), ',') ?> kg</li><?php endif; ?>
         <?php if ($member['taille']): ?><li><?= (int) $member['taille'] ?> cm</li><?php endif; ?>
-        <li>Membre depuis le <?= $formatDate($member['date_creation'])->format('d/m/Y') ?></li>
+        <li>Membre depuis le <?= toLocalTime($member['date_creation'])->format('d/m/Y') ?></li>
     </ul>
     <ul class="member-facts is-stats">
         <li><strong><?= (int) $member['nb_reservations'] ?></strong> réservation(s)</li>
@@ -28,7 +28,7 @@ $reasonLabels  = ['refus' => 'Refus', 'desinscription' => 'Désinscription'];
                         <span class="course-badge<?= $event['type'] === 'refus' ? ' is-full' : ' is-pending' ?>"><?= $reasonLabels[$event['type']] ?? htmlspecialchars($event['type']) ?></span>
                         <strong><?= htmlspecialchars($event['motif']) ?></strong>
                         <span class="muted-text">
-                            · <?= htmlspecialchars($event['titre_cours']) ?>, le <?= $formatDate($event['date_cours'])->format('d/m/Y') ?>
+                            · <?= htmlspecialchars($event['titre_cours']) ?>, le <?= toLocalTime($event['date_cours'])->format('d/m/Y') ?>
                         </span>
                     </li>
                 <?php endforeach; ?>
@@ -38,5 +38,5 @@ $reasonLabels  = ['refus' => 'Refus', 'desinscription' => 'Désinscription'];
         <p class="muted-text member-date">Aucun refus ni désinscription.</p>
     <?php endif; ?>
 
-    <p class="muted-text member-date"><?= htmlspecialchars($memberDateLabel) ?> <?= $formatDate($member['date_reservation'])->format('d/m/Y à H:i') ?></p>
+    <p class="muted-text member-date"><?= htmlspecialchars($memberDateLabel) ?> <?= toLocalTime($member['date_reservation'])->format('d/m/Y à H:i') ?></p>
 </div>

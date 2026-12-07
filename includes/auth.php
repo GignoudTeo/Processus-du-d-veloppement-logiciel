@@ -1,6 +1,8 @@
 <?php
+// Session, connexion / déconnexion, protection des pages (connecté, administrateur), jeton CSRF et messages flash
 require_once __DIR__ . '/config.php';
 
+// Démarre la session si ce n'est pas déjà fait, avec un cookie protégé (inaccessible en JavaScript, non envoyé par d'autres sites)
 function startSession(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -29,6 +31,7 @@ function csrfToken(): string
     return $_SESSION['csrf_token'];
 }
 
+// Vrai si le jeton envoyé par le formulaire est celui de la session (comparaison à temps constant)
 function isValidCsrf(?string $token): bool
 {
     return is_string($token) && hash_equals(csrfToken(), $token);
@@ -41,6 +44,7 @@ function setFlash(string $message): void
     $_SESSION['flash'] = $message;
 }
 
+// Lit le message flash et le supprime : il n'est affiché qu'une fois (header.php)
 function takeFlash(): ?string
 {
     startSession();
@@ -77,6 +81,7 @@ function pullReturnUrl(): string
     return is_string($url) && preg_match('/^[a-z0-9-]+\.php(\?[^\s\\\\]*)?$/i', $url) ? $url : 'index.php';
 }
 
+// Page réservée aux administrateurs : renvoie l'utilisateur, ou redirige vers l'accueil avec un message
 function requireAdmin(): array
 {
     $user = requireLogin();
@@ -136,6 +141,7 @@ function login(PDO $db, string $email, string $password): string
     return LOGIN_OK;
 }
 
+// Vide la session et supprime son cookie
 function logout(): void
 {
     startSession();

@@ -1,8 +1,11 @@
 <?php
+// Questionnaire pour devenir coach (adhérents seulement). Les administrateurs sont prévenus par mail
+// de chaque nouvelle demande. Une seule demande en attente à la fois
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/coach_requests.php';
 require_once __DIR__ . '/includes/form.php';
 require_once __DIR__ . '/includes/mailer.php';
+require_once __DIR__ . '/includes/planning.php';
 require_once __DIR__ . '/includes/sports.php';
 
 $user = requireLogin();
@@ -96,7 +99,7 @@ require __DIR__ . '/includes/header.php';
                 <span class="course-badge">En attente</span>
                 <h2>Ta demande est en cours d'examen</h2>
                 <p class="muted-text">
-                    Envoyée le <?= (new DateTimeImmutable($latest['date_demande']))->setTimezone(new DateTimeZone('Europe/Paris'))->format('d/m/Y à H:i') ?>.
+                    Envoyée le <?= toLocalTime($latest['date_demande'])->format('d/m/Y à H:i') ?>.
                     Tu recevras un mail dès qu'un administrateur l'aura traitée.
                 </p>
             </div>

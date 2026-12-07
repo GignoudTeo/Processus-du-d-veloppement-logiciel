@@ -1,6 +1,6 @@
 <?php
 // Création d'une séance par un administrateur : la salle d'abord, puis un créneau libre (US1)
-require_once __DIR__ . '/planning.php';
+require_once __DIR__ . '/coach_courses.php';
 
 // Créneaux d'une heure : le premier commence à 8 h, le dernier à 20 h (fin à 21 h)
 const SLOT_FIRST_HOUR = 8;
@@ -33,12 +33,11 @@ function getRoomBookings(PDO $db, DateTimeImmutable $day): array
     );
     $statement->execute(['debut' => toUtcString($day), 'fin' => toUtcString($day->modify('+1 day'))]);
 
-    $timezone = new DateTimeZone(PLANNING_TIMEZONE);
     $bookings = [];
     foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $bookings[(int) $row['id_salle']][] = [
-            'debut' => (new DateTimeImmutable($row['date_debut']))->setTimezone($timezone),
-            'fin'   => (new DateTimeImmutable($row['date_fin']))->setTimezone($timezone),
+            'debut' => toLocalTime($row['date_debut']),
+            'fin'   => toLocalTime($row['date_fin']),
         ];
     }
 
@@ -142,11 +141,11 @@ function validateSessionForm(array $input, ?DateTimeImmutable $day, array $rooms
     }
     if ($data['titre'] === '') {
         $errors['titre'] = 'Indique un titre.';
-    } elseif (mb_strlen($data['titre']) > 150) {
-        $errors['titre'] = '150 caractères maximum.';
+    } elseif (mb_strlen($data['titre']) > COURSE_TITLE_MAX) {
+        $errors['titre'] = COURSE_TITLE_MAX . ' caractères maximum.';
     }
-    if (mb_strlen($data['description']) > 2000) {
-        $errors['description'] = '2000 caractères maximum.';
+    if (mb_strlen($data['description']) > COURSE_DESCRIPTION_MAX) {
+        $errors['description'] = COURSE_DESCRIPTION_MAX . ' caractères maximum.';
     }
 
     $places = null;

@@ -1,4 +1,6 @@
 <?php
+// Administration des utilisateurs : recherche, et changement de rôle (adhérent, coach, administrateur)
+// avec un mail de notification au compte modifié
 require_once __DIR__ . '/includes/accounts.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/mailer.php';
@@ -9,9 +11,11 @@ $pageTitle  = 'Administration';
 $activePage = 'administration';
 $db         = getDatabaseConnection();
 $pageError  = null;
+
+// Recherche gardée après un changement de rôle (champ caché du formulaire)
 $searchInput = $_GET['recherche'] ?? ($_POST['recherche'] ?? null);
-$search      = is_string($searchInput) ? trim($searchInput) : '';
-$search     = mb_substr($search, 0, 191);
+$search      = is_string($searchInput) ? mb_substr(trim($searchInput), 0, 191) : '';
+$redirectUrl = 'administration.php' . ($search !== '' ? '?recherche=' . rawurlencode($search) : '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isValidCsrf($_POST['csrf_token'] ?? null)) {
@@ -26,16 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pageError = 'Le compte ou le rôle sélectionné est invalide.';
         } else {
             try {
+                // Lu avant le changement : le mail indique l'ancien rôle
                 $accountDetails = getAccountNotificationDetails($db, $accountId);
-                $result = changeAccountRole($db, $accountId, $newRole, (int) $user['id_compte']);
+                $result         = changeAccountRole($db, $accountId, $newRole, (int) $user['id_compte']);
+
                 if ($result === 'changed') {
-                    if (!$accountDetails) {
-                        error_log('Administration : compte modifié introuvable pour la notification.');
-                        setFlash('Le rôle a été modifié, mais le mail de notification n’a pas pu être envoyé.');
-                        header('Location: administration.php' . ($search !== '' ? '?recherche=' . rawurlencode($search) : ''));
-                        exit;
-                    }
-                    $mailSent = sendRoleChangeMail(
+                    $mailSent = $accountDetails && sendRoleChangeMail(
                         $accountDetails['email'],
                         $accountDetails['prenom'],
                         $accountDetails['role'],
@@ -45,15 +45,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ? 'Le rôle a été modifié et un mail de notification a été envoyé.'
                         : 'Le rôle a été modifié, mais le mail de notification n’a pas pu être envoyé.'
                     );
-                    header('Location: administration.php' . ($search !== '' ? '?recherche=' . rawurlencode($search) : ''));
+                    header('Location: ' . $redirectUrl);
                     exit;
                 }
                 $messages = [
-                    'not_found'           => 'Le compte sélectionné est introuvable.',
-                    'unchanged'           => 'Ce compte possède déjà ce rôle.',
+                    'not_found'             => 'Le compte sélectionné est introuvable.',
+                    'unchanged'             => 'Ce compte possède déjà ce rôle.',
                     'self_change_forbidden' => 'Tu ne peux pas modifier ton propre rôle.',
-                    'last_admin'          => 'Le dernier administrateur ne peut pas être rétrogradé.',
-                    'profile_missing'     => 'Le profil de ce compte est incomplet et son rôle ne peut pas être modifié.',
+                    'last_admin'            => 'Le dernier administrateur ne peut pas être rétrogradé.',
+                    'profile_missing'       => 'Le profil de ce compte est incomplet et son rôle ne peut pas être modifié.',
                 ];
                 $pageError = $messages[$result] ?? 'Le rôle du compte n’a pas pu être modifié.';
             } catch (PDOException $e) {

@@ -11,8 +11,7 @@ require_once __DIR__ . '/includes/sports.php';
 
 $user = requireLogin();
 
-$timezone = new DateTimeZone(PLANNING_TIMEZONE);
-$now      = new DateTimeImmutable('now', $timezone);
+$now      = new DateTimeImmutable('now', new DateTimeZone(PLANNING_TIMEZONE));
 $source   = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : $_GET;
 $private  = ($source['type'] ?? '') === 'privee';
 $day      = parseSlotDate($source['date'] ?? null) ?? $now->setTime(0, 0);
@@ -201,7 +200,7 @@ require __DIR__ . '/includes/header.php';
 
                     <div class="field field-full">
                         <label for="titre">Titre</label>
-                        <input type="text" id="titre" name="titre" value="<?= old($data, 'titre') ?>" maxlength="150" required>
+                        <input type="text" id="titre" name="titre" value="<?= old($data, 'titre') ?>" maxlength="<?= COURSE_TITLE_MAX ?>" required>
                         <?= fieldError($errors, 'titre') ?>
                     </div>
 
@@ -223,7 +222,7 @@ require __DIR__ . '/includes/header.php';
 
                     <div class="field field-full">
                         <label for="description">Description <span class="optional">(facultatif)</span></label>
-                        <textarea id="description" name="description" rows="3" maxlength="2000"><?= old($data, 'description') ?></textarea>
+                        <textarea id="description" name="description" rows="3" maxlength="<?= COURSE_DESCRIPTION_MAX ?>"><?= old($data, 'description') ?></textarea>
                         <?= fieldError($errors, 'description') ?>
                     </div>
                 </div>

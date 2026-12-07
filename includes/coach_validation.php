@@ -8,8 +8,7 @@ require_once __DIR__ . '/mailer.php';
 // à la première personne de la liste d'attente (US3). Renvoie le message à afficher au coach
 function notifyParticipantRemoval(PDO $db, array $reservation): string
 {
-    $start    = (new DateTimeImmutable($reservation['date_debut']))->setTimezone(new DateTimeZone(PLANNING_TIMEZONE));
-    $when     = formatLongDate($start) . ' à ' . $start->format('H:i');
+    $when     = formatDateTime(toLocalTime($reservation['date_debut']));
     $mailSent = sendParticipantRemovedMail($reservation['email'], $reservation['prenom'], $reservation['titre'], $when, $reservation['motif']);
 
     $promoted = promoteFromWaitingList($db, (int) $reservation['id_cours']);
@@ -176,6 +175,7 @@ function getCoachBooking(PDO $db, int $reservationId, ?int $coachId): ?array
     return $statement->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+// Nombre de places occupées (inscriptions validées) d'une séance
 function countValidated(PDO $db, int $courseId): int
 {
     $statement = $db->prepare("SELECT COUNT(*) FROM reservations WHERE id_cours = :id AND statut = 'confirmee'");

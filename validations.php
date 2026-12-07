@@ -25,11 +25,8 @@ if (!$isAdmin && $coachId === null) {
     exit;
 }
 
-$when = function (string $date): string {
-    $start = (new DateTimeImmutable($date))->setTimezone(new DateTimeZone(PLANNING_TIMEZONE));
-
-    return formatLongDate($start) . ' à ' . $start->format('H:i');
-};
+// "Lundi 2 novembre 2026 à 18:00" pour une date de la base
+$when = fn (string $date): string => formatDateTime(toLocalTime($date));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action        = $_POST['action'] ?? '';
@@ -117,8 +114,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $courses = getCoachBookingOverview($db, $coachId, $now);
 
-$formatDate = fn (string $date) => (new DateTimeImmutable($date))->setTimezone(new DateTimeZone(PLANNING_TIMEZONE));
-
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -136,13 +131,13 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
 
         <?php foreach ($courses as $course): ?>
-            <?php $id = (int) $course['id_cours']; $start = $formatDate($course['date_debut']); ?>
+            <?php $id = (int) $course['id_cours']; $start = toLocalTime($course['date_debut']); ?>
             <article class="form-card validation-course<?= $id === $courseId ? ' is-highlighted' : '' ?>" id="cours-<?= $id ?>">
                 <header class="request-head">
                     <div>
                         <h2><?= htmlspecialchars($course['titre']) ?></h2>
                         <p class="muted-text">
-                            <?= formatLongDate($start) ?> à <?= $start->format('H:i') ?>
+                            <?= formatDateTime($start) ?>
                             <?= $course['nom_salle'] ? ' · ' . htmlspecialchars($course['nom_salle']) : '' ?>
                             <?= $isAdmin ? ' · avec ' . htmlspecialchars($course['nom_coach']) : '' ?>
                         </p>

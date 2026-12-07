@@ -1,4 +1,5 @@
 <?php
+// Espace adhérent « Mon profil » : modifier ses informations, changer de mot de passe, supprimer son compte
 require_once __DIR__ . '/includes/accounts.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/form.php';

@@ -1,8 +1,14 @@
 <?php
+// Configuration générale du site : constantes, identifiants SMTP et connexion à la base Supabase (PostgreSQL).
+// Chaque valeur peut être remplacée par une variable d'environnement ou par includes/config.local.php (non versionné).
+
 define('APP_NAME', 'FitPass');
 
-define('QR_SECRET', getenv('QR_SECRET') ?: '419f670236d1302ff394668dec85b78ee915dc59893bf04be3125efbe19fca31');
+// Toutes les dates sont stockées en UTC dans la base et affichées à l'heure de Paris
+const PLANNING_TIMEZONE = 'Europe/Paris';
 
+// Clé qui signe les QR codes d'accès, et durée de validité d'un code (en secondes)
+define('QR_SECRET', getenv('QR_SECRET') ?: '419f670236d1302ff394668dec85b78ee915dc59893bf04be3125efbe19fca31');
 define('QR_VALIDITY', 60);
 
 // Identifiants SMTP (Gmail) dans config.local.php, non versionné
@@ -16,41 +22,40 @@ defined('SMTP_PORT') || define('SMTP_PORT', 587);
 defined('SMTP_USER') || define('SMTP_USER', '');
 defined('SMTP_PASSWORD') || define('SMTP_PASSWORD', '');
 
+// Connexion à la base, ouverte une seule fois par requête : le header, la page et le footer la partagent
+// (chaque nouvelle connexion vers Supabase prend du temps).
 function getDatabaseConnection(): PDO
 {
-    // Hôte Supabase utilisant le Connection Pooler pour la région eu-west-1
-    // (Alternative de connexion directe : 'db.rncillqcjbzxbebcuvfh.supabase.co')
-    $host = getenv('DB_HOST') ?: 'aws-0-eu-west-1.pooler.supabase.com'; 
-    
-    // Port 6543 pour le pooler (ou 5432 pour la connexion directe)
-    $port = getenv('DB_PORT') ?: '6543'; 
-    
-    // Le nom de la base de données est par défaut 'postgres' sur Supabase
-    $database = getenv('DB_NAME') ?: 'postgres'; 
-    
-    // Avec le pooler, l'utilisateur prend la forme postgres.[project-id]
-    // (Si connexion directe port 5432, utiliser seulement 'postgres')
-    $username = getenv('DB_USER') ?: 'postgres.rncillqcjbzxbebcuvfh'; 
-    
-    // Ton mot de passe
+    static $connection = null;
+    if ($connection !== null) {
+        return $connection;
+    }
+
+    // Pooler de connexions Supabase (région eu-west-1), port 6543.
+    // Connexion directe possible : hôte db.rncillqcjbzxbebcuvfh.supabase.co, port 5432, utilisateur « postgres »
+    $host     = getenv('DB_HOST') ?: 'aws-0-eu-west-1.pooler.supabase.com';
+    $port     = getenv('DB_PORT') ?: '6543';
+    $database = getenv('DB_NAME') ?: 'postgres';
+    // Avec le pooler, l'utilisateur prend la forme postgres.<id du projet>
+    $username = getenv('DB_USER') ?: 'postgres.rncillqcjbzxbebcuvfh';
     $password = getenv('DB_PASSWORD') ?: 'ProcesDev84';
 
     try {
-        // Connexion avec le driver PostgreSQL (pgsql)
         $connection = new PDO(
             "pgsql:host=$host;port=$port;dbname=$database",
             $username,
             $password,
             [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC 
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             ]
         );
 
         return $connection;
     } catch (PDOException $e) {
-        die("Erreur de connexion à la base de données : " . $e->getMessage());
+        // Le détail (hôte, utilisateur...) va dans le journal, jamais à l'écran
+        error_log('Connexion à la base impossible : ' . $e->getMessage());
+        http_response_code(503);
+        die('Le site est momentanément indisponible, réessaie dans quelques instants.');
     }
 }
-##sb_publishable_YiOREdFE2YbHf7NqCZ-zvQ_gYuZw7H2
-#https://rncillqcjbzxbebcuvfh.supabase.co/rest/v1/

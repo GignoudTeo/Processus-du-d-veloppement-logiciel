@@ -1,7 +1,10 @@
 <?php
+// Espace admin : demandes pour devenir coach, en attente ou traitées. Accepter passe le compte en coach,
+// refuser demande un motif. Le candidat est prévenu par mail dans les deux cas
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/coach_requests.php';
 require_once __DIR__ . '/includes/mailer.php';
+require_once __DIR__ . '/includes/planning.php';
 
 $user = requireAdmin();
 
@@ -88,7 +91,7 @@ try {
 }
 
 $formatDate = fn (?string $date) => $date
-    ? (new DateTimeImmutable($date))->setTimezone(new DateTimeZone('Europe/Paris'))->format('d/m/Y à H:i')
+    ? toLocalTime($date)->format('d/m/Y à H:i')
     : '';
 
 require __DIR__ . '/includes/header.php';

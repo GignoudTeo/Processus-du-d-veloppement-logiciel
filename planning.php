@@ -1,4 +1,6 @@
 <?php
+// Planning de la semaine : grille des cours par jour (un jour à la fois sur téléphone), filtres sport / coach,
+// et fenêtre de détail d'un cours (inscription pour un adhérent, gestion des inscrits pour le coach ou un admin)
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/coach_courses.php';
 require_once __DIR__ . '/includes/form.php';

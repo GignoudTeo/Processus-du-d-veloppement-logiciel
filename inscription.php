@@ -1,4 +1,5 @@
 <?php
+// Inscription d'un adhérent : le compte est créé inactif, puis activé par le lien du mail de confirmation
 require_once __DIR__ . '/includes/accounts.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/form.php';

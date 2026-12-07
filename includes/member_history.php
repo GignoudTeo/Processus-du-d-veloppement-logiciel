@@ -19,7 +19,6 @@ const SESSION_STATUS_LABELS = [
 // Les séances annulées (supprimées) viennent de l'historique.
 function getMemberSessions(PDO $db, int $adherentId, array $period, DateTimeImmutable $now): array
 {
-    $timezone = new DateTimeZone(PLANNING_TIMEZONE);
     [$range, $rangeParams] = periodCondition($period, 'c.date_debut');
 
     $statement = $db->prepare(
@@ -37,13 +36,13 @@ function getMemberSessions(PDO $db, int $adherentId, array $period, DateTimeImmu
 
     $sessions = [];
     foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $start  = (new DateTimeImmutable($row['date_debut']))->setTimezone($timezone);
+        $start  = toLocalTime($row['date_debut']);
         $future = $start > $now;
         $sessions[] = [
             'id_cours'   => (int) $row['id_cours'],
             'titre'      => $row['titre'],
             'debut'      => $start,
-            'fin'        => (new DateTimeImmutable($row['date_fin']))->setTimezone($timezone),
+            'fin'        => toLocalTime($row['date_fin']),
             'salle'      => $row['nom_salle'],
             'coach'      => $row['coach'],
             'sport'      => $row['nom_sport'],
@@ -65,7 +64,7 @@ function getMemberSessions(PDO $db, int $adherentId, array $period, DateTimeImmu
     $statement->execute(['adherent' => $adherentId] + $rangeParams);
 
     foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $start      = (new DateTimeImmutable($row['date_cours']))->setTimezone($timezone);
+        $start      = toLocalTime($row['date_cours']);
         $sessions[] = [
             'id_cours'   => (int) $row['id_cours'],
             'titre'      => $row['titre_cours'],
@@ -106,9 +105,8 @@ function getMemberPassages(PDO $db, int $adherentId, array $period): array
 // Passage de la base -> dates en heure de Paris et durée calculée (rien si la sortie manque)
 function preparePassage(array $row): array
 {
-    $timezone = new DateTimeZone(PLANNING_TIMEZONE);
-    $entry    = (new DateTimeImmutable($row['entree']))->setTimezone($timezone);
-    $exit     = $row['sortie'] ? (new DateTimeImmutable($row['sortie']))->setTimezone($timezone) : null;
+    $entry    = toLocalTime($row['entree']);
+    $exit     = $row['sortie'] ? toLocalTime($row['sortie']) : null;
     $minutes  = $exit ? intdiv($exit->getTimestamp() - $entry->getTimestamp(), 60) : null;
 
     return [
@@ -117,21 +115,4 @@ function preparePassage(array $row): array
         'minutes' => $minutes,
         'duree'   => $minutes === null ? 'Incomplet' : formatDuration($minutes),
     ];
-}
-
-// Condition SQL sur une colonne de date pour une période (parsePeriod), "au" inclus
-function periodCondition(array $period, string $column): array
-{
-    $sql    = '';
-    $params = [];
-    if (($period['du'] ?? null) !== null) {
-        $sql         .= " AND $column >= :du";
-        $params['du'] = toUtcString($period['du']);
-    }
-    if (($period['au'] ?? null) !== null) {
-        $sql         .= " AND $column < :au";
-        $params['au'] = toUtcString($period['au']->modify('+1 day'));
-    }
-
-    return [$sql, $params];
 }

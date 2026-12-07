@@ -82,6 +82,7 @@ function getMeasurements(PDO $db, int $adherentId): array
     ], $statement->fetchAll(PDO::FETCH_ASSOC));
 }
 
+// Enregistre une mesure validée par validateMeasurement(), renvoie id_mesure
 function createMeasurement(PDO $db, int $adherentId, array $data): int
 {
     $statement = $db->prepare(

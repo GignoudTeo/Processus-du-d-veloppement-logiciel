@@ -1,4 +1,6 @@
 <?php
+// Modification ou annulation d'une séance (seance.php?id=ID) par son coach ou un administrateur.
+// L'annulation demande un motif, envoyé par mail à chaque inscrit. La création se fait sur creer-seance.php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/coach_courses.php';
 require_once __DIR__ . '/includes/form.php';
@@ -65,6 +67,9 @@ if ($course) {
     $data = courseToFormData($course);
 }
 
+// Une séance ne peut être annulée qu'avant son début
+$cancellable = $course && toLocalTime($course['date_debut']) > new DateTimeImmutable();
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$unavailable) {
     $action = $_POST['action'] ?? 'enregistrer';
 
@@ -78,14 +83,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$unavailable) {
             $errors['motif'] = $cancellation['error'];
         } else {
             try {
-                $start = (new DateTimeImmutable($course['date_debut']))->setTimezone(new DateTimeZone(PLANNING_TIMEZONE));
+                $start = toLocalTime($course['date_debut']);
                 $participants = cancelCourse($db, $courseId, (int) $course['id_coach'], $cancelReason);
 
                 if ($participants === null) {
                     setFlash('Cette séance a déjà été annulée ou a déjà commencé.');
                 } else {
                     // Mails envoyés après la suppression : un échec d'envoi n'empêche pas l'annulation
-                    $when   = formatLongDate($start) . ' à ' . $start->format('H:i');
+                    $when   = formatDateTime($start);
                     $failed = [];
                     foreach ($participants as $participant) {
                         if (!sendCourseCancelledMail($participant['email'], $participant['prenom'], $course['titre'], $when, $cancelReason)) {
@@ -145,6 +150,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$unavailable) {
                 $errors['global'] = 'Impossible d\'enregistrer la séance pour le moment, réessaie plus tard.';
             }
         }
+    }
+}
+
+// Nombre d'inscrits prévenus par mail en cas d'annulation (affiché dans le formulaire d'annulation)
+$registered = 0;
+if ($cancellable) {
+    try {
+        $registered = countActiveBookings($db, $courseId);
+    } catch (PDOException $e) {
+        error_log('Séance : ' . $e->getMessage());
     }
 }
 
@@ -252,12 +267,7 @@ require __DIR__ . '/includes/header.php';
                 <button type="submit" class="btn btn-lg btn-block"><?= $course ? 'Enregistrer les modifications' : 'Créer la séance' ?></button>
             </form>
 
-            <?php if ($course && new DateTimeImmutable($course['date_debut']) > new DateTimeImmutable()): ?>
-                <?php
-                $statement = $db->prepare("SELECT COUNT(*) FROM reservations WHERE id_cours = :id AND statut IN ('en_attente', 'confirmee', 'liste_attente')");
-                $statement->execute(['id' => $courseId]);
-                $registered = (int) $statement->fetchColumn();
-                ?>
+            <?php if ($cancellable): ?>
                 <form id="annulation" class="form-card" method="post" action="<?= htmlspecialchars($formAction) ?>" novalidate
                       onsubmit="return confirm('Annuler cette séance ?<?= $registered > 0 ? ' Ses ' . $registered . ' inscrit(s) recevront un mail avec le motif.' : '' ?>');">
                     <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">

@@ -1,4 +1,5 @@
 <?php
+// Connexion. Après la connexion, renvoie vers la page demandée avant (ex. lien reçu par mail), sinon l'accueil
 require_once __DIR__ . '/includes/auth.php';
 
 startSession();

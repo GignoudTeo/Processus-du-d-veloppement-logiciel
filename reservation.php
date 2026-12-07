@@ -22,12 +22,6 @@ $action   = $_POST['action'] ?? '';
 // Retour vers l'historique si la demande vient de là, sinon vers la semaine du planning
 $returnTo = ($_POST['retour'] ?? '') === 'historique' ? 'historique.php' : planningUrl($week, $filters);
 
-$formatWhen = function (string $date): string {
-    $start = (new DateTimeImmutable($date))->setTimezone(new DateTimeZone(PLANNING_TIMEZONE));
-
-    return formatLongDate($start) . ' à ' . $start->format('H:i');
-};
-
 if (!isValidCsrf($_POST['csrf_token'] ?? null)) {
     setFlash('La session a expiré, recharge la page et réessaie.');
 } elseif ($courseId === false || !in_array($action, ['inscrire', 'desinscrire', 'quitter_liste'], true)) {
@@ -52,7 +46,7 @@ if (!isValidCsrf($_POST['csrf_token'] ?? null)) {
 
             if ($result['status'] === 'overlap') {
                 setFlash('Inscription impossible : ce cours chevauche « ' . $result['conflict']['titre'] . ' » ('
-                    . $formatWhen($result['conflict']['date_debut']) . '), auquel tu es déjà inscrit(e).');
+                    . formatDateTime(toLocalTime($result['conflict']['date_debut'])) . '), auquel tu es déjà inscrit(e).');
             } else {
                 setFlash($messages[$result['status']]);
             }
@@ -70,7 +64,7 @@ if (!isValidCsrf($_POST['csrf_token'] ?? null)) {
 
                 if ($result['status'] === 'unregistered') {
                     $course = $result['course'];
-                    $when   = $formatWhen($course['date_debut']);
+                    $when   = formatDateTime(toLocalTime($course['date_debut']));
 
                     // La personne en tête de la liste d'attente est prévenue qu'elle est proposée au coach
                     if ($result['promoted']) {

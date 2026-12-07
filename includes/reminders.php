@@ -31,6 +31,7 @@ function getCoursesNeedingReminder(PDO $db, DateTimeImmutable $now): array
     return array_values(array_map(fn (array $c) => ['nb_demandes' => (int) $c['nb_demandes']] + $c, $courses));
 }
 
+// Marque le rappel d'une séance comme envoyé, sans condition (les envois passent par claimReminder())
 function markReminderSent(PDO $db, int $courseId): void
 {
     $db->prepare('UPDATE cours SET rappel_envoye_le = CURRENT_TIMESTAMP WHERE id_cours = :id')->execute(['id' => $courseId]);
@@ -63,8 +64,7 @@ function sendDueReminders(PDO $db, DateTimeImmutable $now, ?string $testTo = nul
     $lines = [];
     foreach (getCoursesNeedingReminder($db, $now) as $course) {
         $courseId = (int) $course['id_cours'];
-        $start    = (new DateTimeImmutable($course['date_debut']))->setTimezone(new DateTimeZone(PLANNING_TIMEZONE));
-        $when     = formatLongDate($start) . ' à ' . $start->format('H:i');
+        $when     = formatDateTime(toLocalTime($course['date_debut']));
         $to       = $testTo ?? $course['coach_email'];
         $line     = "{$course['titre']} ({$when}), {$course['nb_demandes']} demande(s) -> {$to}";
 

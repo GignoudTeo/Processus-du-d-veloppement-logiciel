@@ -113,6 +113,8 @@ function registerForCourse(PDO $db, int $adherentId, int $courseId, DateTimeImmu
     return $result + ['conflict' => null, 'position' => $position];
 }
 
+// Vérifications et enregistrement de registerForCourse(), dans sa transaction (l'adhérent et le cours sont déjà verrouillés).
+// Renvoie ['status' => ...] et, en cas de chevauchement, ['conflict' => cours déjà réservé]
 function attemptCourseRegistration(PDO $db, int $adherentId, int $courseId, DateTimeImmutable $now): array
 {
     $statement = $db->prepare(

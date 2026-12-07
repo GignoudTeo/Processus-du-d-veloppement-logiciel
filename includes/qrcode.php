@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/config.php';
 
+// Hash du mot de passe du compte (il entre dans la signature), ou null si le compte n'existe pas
 function getPasswordHash(PDO $db, int $accountId): ?string
 {
     $statement = $db->prepare('SELECT mot_de_passe_hash FROM comptes WHERE id_compte = :id');
@@ -14,6 +15,7 @@ function getPasswordHash(PDO $db, int $accountId): ?string
     return $hash === false ? null : $hash;
 }
 
+// Signature HMAC-SHA256 d'un compte pour une tranche de temps ($timeWindow = time() ÷ QR_VALIDITY)
 function qrSignature(int $accountId, int $timeWindow, string $passwordHash): string
 {
     return hash_hmac('sha256', $accountId . '|' . $timeWindow . '|' . $passwordHash, QR_SECRET);

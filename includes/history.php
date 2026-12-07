@@ -1,6 +1,6 @@
 <?php
 // Motifs (refus, désinscription, annulation) et historique des séances
-require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/planning.php';
 
 const REASON_OTHER = 'autre';
 const REASON_MAX   = 1000;
@@ -97,12 +97,30 @@ function parsePeriod(array $input): array
         if (!is_string($value) || $value === '') {
             return null;
         }
-        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('Europe/Paris'));
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone(PLANNING_TIMEZONE));
 
         return $parsed && $parsed->format('Y-m-d') === $value ? $parsed : null;
     };
 
     return ['du' => $date('du'), 'au' => $date('au')];
+}
+
+// Condition SQL pour une période (parsePeriod) sur une colonne de date, "au" inclus (jusqu'au lendemain minuit).
+// Renvoie [" AND colonne >= :du AND colonne < :au", paramètres], à ajouter à une clause WHERE existante
+function periodCondition(array $period, string $column): array
+{
+    $sql    = '';
+    $params = [];
+    if (($period['du'] ?? null) !== null) {
+        $sql         .= " AND $column >= :du";
+        $params['du'] = toUtcString($period['du']);
+    }
+    if (($period['au'] ?? null) !== null) {
+        $sql         .= " AND $column < :au";
+        $params['au'] = toUtcString($period['au']->modify('+1 day'));
+    }
+
+    return [$sql, $params];
 }
 
 // Infos d'une séance à recopier dans l'historique (null si elle n'existe pas)

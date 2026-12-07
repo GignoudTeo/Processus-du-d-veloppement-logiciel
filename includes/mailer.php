@@ -1,4 +1,7 @@
 <?php
+// Mails envoyés par le site (PHPMailer, SMTP Gmail).
+// Chaque mail a une fonction build...Mail() qui renvoie ['subject', 'html', 'text'] (testée sans rien envoyer)
+// et une fonction send...Mail() qui l'envoie : elle renvoie false si l'envoi échoue, sans jamais lever d'erreur.
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/../vendor/autoload.php';
 
@@ -490,6 +493,7 @@ function buildRoleChangeMail(string $firstname, string $oldRole, string $newRole
     return buildGenericRoleChangeMail($firstname, $oldRole, $newRole);
 }
 
+// Changement de rôle sans mail dédié (ex. adhérent -> administrateur)
 function buildGenericRoleChangeMail(string $firstname, string $oldRole, string $newRole): array
 {
     $roleLabels = [
@@ -507,7 +511,7 @@ function buildGenericRoleChangeMail(string $firstname, string $oldRole, string $
         <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; background: #0a0a0a; color: #ffffff; padding: 32px; border-radius: 12px;">
             <h1 style="margin: 0 0 16px; font-size: 28px;">FIT<span style="color: #ffd100;">PASS</span></h1>
             <p style="font-size: 16px;">Bonjour {$safeName},</p>
-            <p style="font-size: 16px;">Le rôle associé à ton compte {$safeName} a été modifié :</p>
+            <p style="font-size: 16px;">Le rôle associé à ton compte FitPass a été modifié :</p>
             <p style="font-size: 16px;"><strong>{$safeOldRole}</strong> devient <strong>{$safeNewRole}</strong>.</p>
             <p style="color: #a3a3a3; font-size: 13px; margin-top: 32px;">Si tu ne t'attendais pas à ce changement, contacte l'équipe FitPass.</p>
         </div>
@@ -539,6 +543,8 @@ function sendRoleChangeMail(
     return sendMail($email, $firstname, buildRoleChangeMail($firstname, $oldRole, $newRole));
 }
 
+// Envoie un mail préparé par une fonction build...Mail(). $firstname : nom affiché du destinataire.
+// Renvoie false si le SMTP n'est pas configuré (config.local.php) ou si l'envoi échoue (détail dans le journal)
 function sendMail(string $email, string $firstname, array $content): bool
 {
     if (SMTP_USER === '' || SMTP_PASSWORD === '') {

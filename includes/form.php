@@ -1,4 +1,5 @@
 <?php
+// Petits outils pour les formulaires HTML : valeurs déjà saisies, messages d'erreur et choix d'un motif
 require_once __DIR__ . '/history.php';
 
 // Valeur déjà saisie, pour pré-remplir un champ après une erreur
@@ -7,6 +8,7 @@ function old(array $data, string $field): string
     return htmlspecialchars($data[$field] ?? '');
 }
 
+// Message d'erreur sous un champ (rien si le champ est valide)
 function fieldError(array $errors, string $field): string
 {
     return isset($errors[$field])

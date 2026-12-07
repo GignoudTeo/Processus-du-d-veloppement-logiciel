@@ -1,3 +1,5 @@
+// QR code d'accès : affiché avec qrcode.js, puis remplacé par un nouveau code (api/qr-token.php)
+// à la fin du compte à rebours, toutes les QR_VALIDITY secondes
 (function () {
     const card = document.getElementById('qr-card');
     if (!card || typeof QRCode === 'undefined') return;
@@ -16,6 +18,7 @@
     });
 
     let remaining = validity;
+    let refreshing = false;  // une seule demande à la fois, même si le serveur met plus d'une seconde à répondre
 
     function updateCountdown() {
         countdownEl.textContent = remaining;
@@ -23,6 +26,8 @@
     }
 
     async function refreshToken() {
+        if (refreshing) return;
+        refreshing = true;
         try {
             const response = await fetch('api/qr-token.php', { cache: 'no-store' });
             if (response.status === 401 || response.status === 404) {
@@ -38,6 +43,8 @@
         } catch (error) {
             console.error('Impossible de régénérer le QR code :', error);
             remaining = 5; // nouvel essai dans 5 s
+        } finally {
+            refreshing = false;
         }
     }
 
@@ -49,5 +56,4 @@
         }
         updateCountdown();
     }, 1000);
-
 })();

@@ -1,21 +1,21 @@
 <?php
+// Liste publique des sports, filtrable par catégorie (?categorie=ID)
 require_once __DIR__ . '/includes/sports.php';
 
-$pageTitle = 'Les sports';
-$activePage = 'sports';
-$categoryId = filter_input(INPUT_GET, 'categorie', FILTER_VALIDATE_INT, [
-    'options' => ['min_range' => 1],
-]);
-$categoryId = is_int($categoryId) ? $categoryId : null;
-$categories = [];
-$sports = [];
+$pageTitle     = 'Les sports';
+$activePage    = 'sports';
+$categoryId    = filter_input(INPUT_GET, 'categorie', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$categoryId    = is_int($categoryId) ? $categoryId : null;
+$categories    = [];
+$sports        = [];
 $databaseError = false;
 
 try {
     $connection = getDatabaseConnection();
     $categories = getCategories($connection);
-    $sports = getSports($connection, $categoryId);
-} catch (PDOException $exception) {
+    $sports     = getSports($connection, $categoryId);
+} catch (PDOException $e) {
+    error_log('Sports : ' . $e->getMessage());
     $databaseError = true;
 }
 

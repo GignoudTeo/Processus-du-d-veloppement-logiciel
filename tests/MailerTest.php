@@ -19,6 +19,51 @@ class MailerTest extends TestCase
         }
     }
 
+    public function testMailArretAbonnementAccepte(): void
+    {
+        $mail = buildSubscriptionStopDecisionMail('Alex', 'Plus', true, 'À bientôt !', 2);
+
+        $this->assertStringContainsString('Arrêt', $mail['subject']);
+        foreach (['html', 'text'] as $format) {
+            $this->assertStringContainsString('Bonjour Alex', $mail[$format]);
+            $this->assertStringContainsString('Plus', $mail[$format]);
+            $this->assertStringContainsString('acceptée', $mail[$format]);
+            $this->assertStringContainsString('À bientôt !', $mail[$format]);
+            $this->assertStringContainsString('2 séances à venir', $mail[$format]);
+            $this->assertStringContainsString('compte.php#abonnement', $mail[$format]);
+        }
+    }
+
+    public function testMailArretAbonnementAccepteSansMessageNiSeance(): void
+    {
+        $mail = buildSubscriptionStopDecisionMail('Alex', 'Basic', true);
+
+        $this->assertStringNotContainsString('Message de', $mail['text']);
+        $this->assertStringNotContainsString('désinscrit', $mail['text']);
+    }
+
+    public function testMailArretAbonnementRefuseAvecLaRaison(): void
+    {
+        $mail = buildSubscriptionStopDecisionMail('Alex', 'Premium', false, 'Engagement jusqu\'au 31/12');
+
+        foreach (['html', 'text'] as $format) {
+            $this->assertStringContainsString('pas été acceptée', $mail[$format]);
+            $this->assertStringContainsString('Raison du refus', $mail[$format]);
+            $this->assertStringContainsString('reste actif', $mail[$format]);
+        }
+        $this->assertStringContainsString('Engagement jusqu\'au 31/12', $mail['text']);
+        $this->assertStringContainsString('Engagement jusqu&#039;au 31/12', $mail['html']);
+    }
+
+    public function testMailArretAbonnementEchappeLeHtml(): void
+    {
+        $mail = buildSubscriptionStopDecisionMail('<b>Alex</b>', '<i>Plus</i>', false, '<script>x</script>');
+
+        $this->assertStringNotContainsString('<script>', $mail['html']);
+        $this->assertStringNotContainsString('<b>Alex</b>', $mail['html']);
+        $this->assertStringNotContainsString('<i>Plus</i>', $mail['html']);
+    }
+
     public function testMailDeRetraitContientLeMotif(): void
     {
         $mail = buildParticipantRemovedMail('Alex', 'HIIT du soir', 'Mardi 10 novembre 2026 à 18:00', 'Profil incomplet');

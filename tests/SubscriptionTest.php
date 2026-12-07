@@ -463,6 +463,15 @@ class SubscriptionTest extends TestCase
         $this->assertSame('requested', requestSubscriptionStop($this->db, $adherentId, '', $this->now));
     }
 
+    public function testAdherentAPrevenirParMail(): void
+    {
+        [$accountId] = createTestAdherent($this->db, ['email' => 'mail@example.com', 'prenom' => 'Sam'], true, 'plus');
+        $requestId   = $this->requestStop(getAdherentIdByAccount($this->db, $accountId));
+
+        $this->assertSame(['prenom' => 'Sam', 'email' => 'mail@example.com', 'nom_abonnement' => 'Plus'], getStopRequestMember($this->db, $requestId));
+        $this->assertNull(getStopRequestMember($this->db, 999));
+    }
+
     public function testDemandeDejaTraiteeOuIntrouvable(): void
     {
         $requestId = $this->requestStop($this->member());

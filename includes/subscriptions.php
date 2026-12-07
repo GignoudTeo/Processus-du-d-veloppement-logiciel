@@ -346,6 +346,22 @@ function getStopRequest(PDO $db, int $requestId): ?array
     return $statement->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+// Adhérent concerné par la demande, pour lui envoyer la décision : ['prenom', 'email', 'nom_abonnement'], ou null
+function getStopRequestMember(PDO $db, int $requestId): ?array
+{
+    $statement = $db->prepare(
+        'SELECT a.prenom, cpt.email, ab.nom AS nom_abonnement
+         FROM demandes_arret_abonnement d
+         INNER JOIN adherents a ON a.id_adherent = d.id_adherent
+         INNER JOIN comptes cpt ON cpt.id_compte = a.id_compte
+         LEFT JOIN abonnements ab ON ab.id_abonnement = d.id_abonnement
+         WHERE d.id_demande = :id'
+    );
+    $statement->execute(['id' => $requestId]);
+
+    return $statement->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
 // Demandes pour la page admin, avec le nom de l'adhérent et de l'abonnement.
 // $status : 'en_attente' (plus anciennes d'abord) ou null pour les demandes traitées (plus récentes d'abord)
 function getStopRequests(PDO $db, ?string $status = 'en_attente'): array

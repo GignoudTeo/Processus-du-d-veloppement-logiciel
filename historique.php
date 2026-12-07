@@ -146,7 +146,12 @@ require __DIR__ . '/includes/header.php';
                                     <tr>
                                         <td><?= formatLongDate($passage['entree']) ?></td>
                                         <td><?= $passage['entree']->format('H:i') ?></td>
-                                        <td><?= $passage['sortie'] ? $passage['sortie']->format('H:i') : '—' ?></td>
+                                        <td>
+                                            <?= $passage['sortie'] ? $passage['sortie']->format('H:i') : '—' ?>
+                                            <?php if ($passage['sortie'] && !$passage['sortie_badgee']): ?>
+                                                <br><span class="muted-text">Sortie non badgée</span>
+                                            <?php endif; ?>
+                                        </td>
                                         <td>
                                             <?php if ($passage['minutes'] === null): ?>
                                                 <span class="status-pill is-incomplete">Incomplet</span>

@@ -49,6 +49,13 @@ class ValidationTest extends TestCase
         $this->assertArrayNotHasKey('nom', $errors);
     }
 
+    public function testNomAvecUtf8InvalideRefuse(): void
+    {
+        [, $errors] = validateProfile(validRegistrationInput(['nom' => "\xFF"]));
+
+        $this->assertArrayHasKey('nom', $errors);
+    }
+
     public static function emailsInvalides(): array
     {
         return [

@@ -14,11 +14,13 @@ function validateProfile(array $input): array
         'date_naissance' => trim($input['date_naissance'] ?? ''),
     ];
     $errors = [];
+    $nomLength = preg_match('//u', $data['nom']) === 1 ? iconv_strlen($data['nom'], 'UTF-8') : false;
+    $prenomLength = preg_match('//u', $data['prenom']) === 1 ? iconv_strlen($data['prenom'], 'UTF-8') : false;
 
-    if ($data['nom'] === '' || mb_strlen($data['nom']) > 100) {
+    if ($data['nom'] === '' || $nomLength === false || $nomLength > 100) {
         $errors['nom'] = 'Indique ton nom.';
     }
-    if ($data['prenom'] === '' || mb_strlen($data['prenom']) > 100) {
+    if ($data['prenom'] === '' || $prenomLength === false || $prenomLength > 100) {
         $errors['prenom'] = 'Indique ton prénom.';
     }
     if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL) || strlen($data['email']) > 191) {

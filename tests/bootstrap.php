@@ -17,6 +17,7 @@ require_once __DIR__ . '/../includes/form.php';
 require_once __DIR__ . '/../includes/mailer.php';
 require_once __DIR__ . '/../includes/planning.php';
 require_once __DIR__ . '/../includes/qrcode.php';
+require_once __DIR__ . '/../includes/attendance.php';
 require_once __DIR__ . '/../includes/reservations.php';
 require_once __DIR__ . '/../includes/sports.php';
 
@@ -122,7 +123,8 @@ function createTestDatabase(): PDO
         id_passage INTEGER PRIMARY KEY AUTOINCREMENT,
         id_adherent INTEGER NOT NULL REFERENCES adherents(id_adherent) ON DELETE CASCADE,
         entree TIMESTAMP NOT NULL,
-        sortie TIMESTAMP DEFAULT NULL CHECK (sortie IS NULL OR sortie > entree)
+        sortie TIMESTAMP DEFAULT NULL CHECK (sortie IS NULL OR sortie > entree),
+        sortie_badgee BOOLEAN NOT NULL DEFAULT TRUE
     )');
     $db->exec('CREATE TABLE progression (
         id_mesure INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -87,13 +87,13 @@ function getMemberSessions(PDO $db, int $adherentId, array $period, DateTimeImmu
 }
 
 // Passages en salle de l'adhérent, du plus récent au plus ancien, filtrés par période (date d'entrée).
-// Chaque passage : ['entree', 'sortie' (null si incomplet), 'minutes' (null si incomplet), 'duree' (texte)]
+// Chaque passage : ['entree', 'sortie' (null si incomplet), 'sortie_badgee', 'minutes', 'duree']
 function getMemberPassages(PDO $db, int $adherentId, array $period): array
 {
     [$range, $rangeParams] = periodCondition($period, 'p.entree');
 
     $statement = $db->prepare(
-        "SELECT p.entree, p.sortie FROM passages p
+        "SELECT p.entree, p.sortie, p.sortie_badgee FROM passages p
          WHERE p.id_adherent = :adherent $range
          ORDER BY p.entree DESC"
     );
@@ -108,11 +108,13 @@ function preparePassage(array $row): array
     $entry    = toLocalTime($row['entree']);
     $exit     = $row['sortie'] ? toLocalTime($row['sortie']) : null;
     $minutes  = $exit ? intdiv($exit->getTimestamp() - $entry->getTimestamp(), 60) : null;
+    $exitBadge = filter_var($row['sortie_badgee'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
     return [
-        'entree'  => $entry,
-        'sortie'  => $exit,
-        'minutes' => $minutes,
-        'duree'   => $minutes === null ? 'Incomplet' : formatDuration($minutes),
+        'entree'        => $entry,
+        'sortie'        => $exit,
+        'sortie_badgee' => $exitBadge,
+        'minutes'       => $minutes,
+        'duree'         => $minutes === null ? 'Incomplet' : formatDuration($minutes),
     ];
 }

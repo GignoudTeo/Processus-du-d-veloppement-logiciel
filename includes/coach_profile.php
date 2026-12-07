@@ -59,7 +59,7 @@ function getCoachSessions(PDO $db, int $coachId, array $period, DateTimeImmutabl
         $ends          = array_map(fn ($c) => new DateTimeImmutable($c['date_fin']), $courses);
         $memberHolders = implode(', ', array_fill(0, count($memberIds), '?'));
         $statement     = $db->prepare(
-            "SELECT id_adherent, entree, sortie FROM passages
+            "SELECT id_adherent, entree, sortie, sortie_badgee FROM passages
              WHERE id_adherent IN ($memberHolders) AND entree >= ? AND entree < ?"
         );
         $statement->execute([...$memberIds, toUtcString(min($starts)->modify('-1 day')), toUtcString(max($ends))]);
